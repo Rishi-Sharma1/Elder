@@ -4,101 +4,140 @@ import {
   Text,
   StyleSheet,
   Modal,
-  Platform,
   Pressable,
+  Platform,
 } from "react-native";
-import { md3Colors, md3Typography, md3Radii } from "../theme/md3Tokens";
-import { SpotlightCard } from "./core/SpotlightCard";
-import { BlurView } from "expo-blur";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
+import { useAccessibility } from "../context/AccessibilityContext";
+import {
+  appFontFamily,
+  displayFontFamily,
+  kineticRadii,
+  kineticShadows,
+} from "../theme/kineticTokens";
 
 export default function RoleSelectModal({ visible, onClose }) {
   const navigation = useNavigation();
+  const { colors, scaleFont, highContrast } = useAccessibility();
+
+  const roles = [
+    {
+      key: "elder",
+      title: "Elder / Senior",
+      desc: "Request medicine, groceries, daily help, or chat with our 24/7 assistant.",
+      icon: "heart",
+      accent: colors.accent,
+      tint: colors.accentContainer,
+      badgeText: colors.accentForegroundContainer,
+    },
+    {
+      key: "volunteer",
+      title: "Volunteer",
+      desc: "Help seniors near you with errands, companionship, and deliveries.",
+      icon: "people",
+      accent: colors.secondary,
+      tint: colors.secondaryContainer,
+      badgeText: colors.secondaryForegroundContainer,
+    },
+    {
+      key: "ngo",
+      title: "NGO / Organization",
+      desc: "Coordinate volunteers, manage requests, and host community events.",
+      icon: "business",
+      accent: colors.info,
+      tint: colors.infoContainer,
+      badgeText: colors.infoForegroundContainer,
+    },
+  ];
 
   const selectRole = (role) => {
-    onClose(); // Close the modal first
+    onClose();
     navigation.navigate("Signup", { role });
   };
 
   return (
     <Modal
       visible={visible}
-      transparent={true}
+      transparent
       animationType="fade"
       onRequestClose={onClose}
     >
-      {/* Backdrop overlay */}
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
-        
-        {/* Prevent taps inside the modal from closing it */}
-        <Pressable style={styles.modalContainer} onPress={(e) => e.stopPropagation()}>
+      <Pressable
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+        onPress={onClose}
+      >
+        <Pressable
+          style={[
+            styles.modalContainer,
+            kineticShadows.lg,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.borderVariant,
+              borderWidth: highContrast ? 2 : 1,
+            },
+          ]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <View style={styles.header}>
-            <Text style={styles.title}>Choose Your Role</Text>
-            <Text style={styles.subtitle}>
-              Select how you want to use Elder Connect
+            <Text style={[styles.title, { color: colors.foreground, fontSize: scaleFont(24) }]}>
+              Choose your role
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.mutedForeground, fontSize: scaleFont(16) }]}>
+              Tell us how you would like to use ElderConnect.
             </Text>
           </View>
 
-          {/* Elder */}
-          <SpotlightCard
-            style={styles.card}
-            spotlightColor={md3Colors.primary}
-            onPress={() => selectRole("elder")}
-          >
-            <View style={[styles.cardInner, { borderLeftColor: md3Colors.primary, borderLeftWidth: 6 }]}>
-              <View style={styles.cardRow}>
-                <Text style={styles.icon}>🧓</Text>
-                <View style={styles.cardTextContainer}>
-                  <Text style={styles.cardTitle}>Elder</Text>
-                  <Text style={styles.cardText}>
-                    Request help, food, or medical assistance
-                  </Text>
-                </View>
+          {roles.map((role) => (
+            <Pressable
+              key={role.key}
+              onPress={() => selectRole(role.key)}
+              accessibilityRole="button"
+              accessibilityLabel={`Sign up as ${role.title}`}
+              style={({ pressed, hovered }) => [
+                styles.roleCard,
+                {
+                  backgroundColor: hovered ? role.tint : colors.background,
+                  borderColor: hovered ? role.accent : colors.borderVariant,
+                  borderLeftColor: role.accent,
+                  borderWidth: highContrast ? 2 : 1.5,
+                  borderLeftWidth: 5,
+                  opacity: pressed ? 0.9 : 1,
+                },
+                Platform.OS === "web" ? { cursor: "pointer" } : null,
+              ]}
+            >
+              <View style={[styles.iconCircle, { backgroundColor: role.tint }]}>
+                <Ionicons name={role.icon} size={24} color={role.accent} />
               </View>
-            </View>
-          </SpotlightCard>
-
-          {/* Volunteer */}
-          <SpotlightCard
-            style={styles.card}
-            spotlightColor={md3Colors.tertiary}
-            onPress={() => selectRole("volunteer")}
-          >
-            <View style={[styles.cardInner, { borderLeftColor: md3Colors.tertiary, borderLeftWidth: 6 }]}>
-              <View style={styles.cardRow}>
-                <Text style={styles.icon}>🤝</Text>
-                <View style={styles.cardTextContainer}>
-                  <Text style={styles.cardTitle}>Volunteer</Text>
-                  <Text style={styles.cardText}>
-                    Help elders and support your community
-                  </Text>
-                </View>
+              <View style={styles.cardTextContainer}>
+                <Text style={[styles.cardTitle, { color: colors.foreground, fontSize: scaleFont(17) }]}>
+                  {role.title}
+                </Text>
+                <Text style={[styles.cardText, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+                  {role.desc}
+                </Text>
               </View>
-            </View>
-          </SpotlightCard>
+              <Ionicons name="chevron-forward" size={20} color={colors.mutedForeground} />
+            </Pressable>
+          ))}
 
-          {/* NGO */}
-          <SpotlightCard
-            style={styles.card}
-            spotlightColor={md3Colors.error}
-            onPress={() => selectRole("ngo")}
+          <Pressable
+            style={[
+              styles.closeBtn,
+              {
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+              },
+              Platform.OS === "web" ? { cursor: "pointer" } : null,
+            ]}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel role selection"
           >
-            <View style={[styles.cardInner, { borderLeftColor: md3Colors.error, borderLeftWidth: 6 }]}>
-              <View style={styles.cardRow}>
-                <Text style={styles.icon}>🏢</Text>
-                <View style={styles.cardTextContainer}>
-                  <Text style={styles.cardTitle}>NGO</Text>
-                  <Text style={styles.cardText}>
-                    Manage requests and coordinate support
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </SpotlightCard>
-
-          <Pressable style={styles.closeBtn} onPress={onClose}>
-            <Text style={styles.closeBtnText}>Cancel</Text>
+            <Text style={[styles.closeBtnText, { color: colors.foreground, fontSize: scaleFont(16) }]}>
+              Cancel
+            </Text>
           </Pressable>
         </Pressable>
       </Pressable>
@@ -109,73 +148,68 @@ export default function RoleSelectModal({ visible, onClose }) {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: "center",
     alignItems: "center",
-    padding: 24,
+    padding: 20,
   },
   modalContainer: {
     width: "100%",
-    maxWidth: 450,
-    backgroundColor: md3Colors.surfaceContainer,
-    borderRadius: md3Radii.extraLarge,
+    maxWidth: 480,
+    borderRadius: kineticRadii.xl,
     padding: 24,
-    borderWidth: 1,
-    borderColor: md3Colors.outlineVariant,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 20,
   },
   header: {
-    marginBottom: 24,
-    alignItems: 'center',
+    marginBottom: 20,
+    alignItems: "center",
   },
   title: {
-    ...md3Typography.headlineMedium,
-    color: md3Colors.onSurface,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  subtitle: {
-    ...md3Typography.bodyMedium,
-    color: md3Colors.onSurfaceVariant,
+    fontFamily: displayFontFamily,
+    fontWeight: "700",
+    marginBottom: 6,
     textAlign: "center",
   },
-  card: {
-    marginBottom: 16,
+  subtitle: {
+    fontFamily: appFontFamily,
+    textAlign: "center",
+    lineHeight: 22,
   },
-  cardInner: {
+  roleCard: {
+    flexDirection: "row",
+    alignItems: "center",
     padding: 16,
+    borderRadius: kineticRadii.lg,
+    marginBottom: 12,
+    gap: 14,
   },
-  cardRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  icon: {
-    fontSize: 32,
-    marginRight: 16,
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: kineticRadii.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
   cardTextContainer: {
     flex: 1,
   },
   cardTitle: {
-    ...md3Typography.titleMedium,
-    color: md3Colors.onSurface,
-    marginBottom: 4,
+    fontFamily: displayFontFamily,
+    fontWeight: "700",
+    marginBottom: 3,
   },
   cardText: {
-    ...md3Typography.bodySmall,
-    color: md3Colors.onSurfaceVariant,
+    fontFamily: appFontFamily,
+    lineHeight: 20,
   },
   closeBtn: {
-    marginTop: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
+    marginTop: 6,
+    minHeight: 48,
+    borderRadius: kineticRadii.md,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   closeBtnText: {
-    ...md3Typography.labelLarge,
-    color: md3Colors.primary,
-  }
+    fontFamily: appFontFamily,
+    fontWeight: "700",
+  },
 });

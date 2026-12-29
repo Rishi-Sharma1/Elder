@@ -1,91 +1,74 @@
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, Platform, Pressable } from 'react-native';
-import Animated, { 
-  useSharedValue, 
-  useAnimatedStyle, 
-  withTiming 
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
 } from 'react-native-reanimated';
-import { md3Colors, md3Radii } from '../../theme/md3Tokens';
+import { useAccessibility } from '../../context/AccessibilityContext';
+import { kineticRadii, kineticShadows } from '../../theme/kineticTokens';
 
-export function SpotlightCard({ children, style, spotlightColor = md3Colors.primary, onPress }) {
+/**
+ * Clean elevated card with subtle border highlight on hover — no text-washing neon glare.
+ */
+export function SpotlightCard({ children, style, spotlightColor, onPress, accessibilityLabel }) {
+  const { colors, highContrast } = useAccessibility();
   const isWeb = Platform.OS === 'web';
-  const mouseX = useSharedValue(0);
-  const mouseY = useSharedValue(0);
-  const opacity = useSharedValue(0);
+  const [isHovered, setIsHovered] = useState(false);
   const scale = useSharedValue(1);
 
-  const handlePointerMove = (e) => {
-    if (!isWeb) return;
-    // Use locationX/Y for coordinates relative to the element
-    mouseX.value = e.nativeEvent.locationX ?? e.nativeEvent.offsetX ?? 0;
-    mouseY.value = e.nativeEvent.locationY ?? e.nativeEvent.offsetY ?? 0;
-  };
+  const accentColor = spotlightColor || colors.accent;
 
   const handleHoverIn = () => {
-    if (isWeb) opacity.value = withTiming(1, { duration: 300 });
-    scale.value = withTiming(1.02, { duration: 200 });
+    setIsHovered(true);
+    scale.value = withTiming(1.01, { duration: 180 });
   };
 
   const handleHoverOut = () => {
-    if (isWeb) opacity.value = withTiming(0, { duration: 300 });
-    scale.value = withTiming(1, { duration: 200 });
+    setIsHovered(false);
+    scale.value = withTiming(1, { duration: 180 });
   };
-  
+
   const handlePressIn = () => {
-    scale.value = withTiming(0.98, { duration: 200 });
+    scale.value = withTiming(0.985, { duration: 140 });
   };
 
   const handlePressOut = () => {
-    scale.value = withTiming(1, { duration: 200 });
+    scale.value = withTiming(isHovered ? 1.01 : 1, { duration: 140 });
   };
 
-  const spotlightStyle = useAnimatedStyle(() => {
-    const size = 300;
-    return {
-      opacity: opacity.value,
-      transform: [
-        { translateX: mouseX.value - size / 2 },
-        { translateY: mouseY.value - size / 2 },
-      ],
-      width: size,
-      height: size,
-      borderRadius: size / 2,
-    };
-  });
-  
-  const cardAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: scale.value }]
-    };
-  });
+  const cardAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   return (
-    <Animated.View style={[styles.container, style, cardAnimatedStyle]}>
+    <Animated.View
+      style={[
+        styles.container,
+        isHovered ? kineticShadows.md : kineticShadows.sm,
+        {
+          backgroundColor: colors.surface,
+          borderColor: isHovered ? accentColor : colors.borderVariant,
+          borderWidth: highContrast ? 2 : 1.5,
+        },
+        style,
+        cardAnimatedStyle,
+      ]}
+    >
       <Pressable
         onHoverIn={handleHoverIn}
         onHoverOut={handleHoverOut}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={onPress}
-        style={styles.pressableContainer}
-        // @ts-ignore - RN Web supports onMouseMove
-        onMouseMove={handlePointerMove}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={accessibilityLabel}
+        style={[
+          styles.pressableContainer,
+          isWeb && onPress ? { cursor: 'pointer' } : null,
+        ]}
       >
-        {/* Spotlight Glow - only active on Web environments */}
-        {isWeb && (
-          <Animated.View
-            style={[
-              styles.spotlight,
-              { backgroundColor: spotlightColor },
-              spotlightStyle
-            ]}
-          />
-        )}
-        
-        {/* Inner Content Container */}
-        <View style={styles.innerCard}>
-          {children}
-        </View>
+        <View style={styles.innerCard}>{children}</View>
       </Pressable>
     </Animated.View>
   );
@@ -93,28 +76,13 @@ export function SpotlightCard({ children, style, spotlightColor = md3Colors.prim
 
 const styles = StyleSheet.create({
   container: {
-    // The "un-hovered" border color
-    backgroundColor: md3Colors.outlineVariant, 
-    borderRadius: md3Radii.large,
-    padding: 1.5, // 1.5px border
+    borderRadius: kineticRadii.lg,
     overflow: 'hidden',
   },
   pressableContainer: {
     flex: 1,
-    position: 'relative',
-  },
-  spotlight: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    // Blur filter works out-of-the-box on react-native-web
-    // @ts-ignore
-    filter: 'blur(50px)',
   },
   innerCard: {
-    backgroundColor: md3Colors.surfaceContainerHighest,
-    borderRadius: md3Radii.large - 1.5,
     flex: 1,
-    overflow: 'hidden',
-  }
+  },
 });

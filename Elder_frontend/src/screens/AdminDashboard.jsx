@@ -17,7 +17,6 @@ import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AuthContext } from "../context/AuthContext";
 import api from "../api";
-import AdminSidebar, { MobileBottomBar } from "../components/AdminSidebar";
 import useResponsive from "../hooks/useResponsive";
 
 
@@ -93,8 +92,14 @@ export default function AdminDashboard({ navigation }) {
     );
   }
 
-  const { stats, usersByRole, requestsByType, requestsByStatus, recentUsers, pendingNGOs, flaggedReports, recentRequests } =
+  const { stats, dailyTrend = [], usersByRole, requestsByType, requestsByStatus, recentUsers, pendingNGOs, flaggedReports, recentRequests } =
     dashboardData || {};
+
+  const formatRole = (role) => {
+    if (!role) return "—";
+    if (role.toLowerCase() === "ngo") return "NGO";
+    return role.charAt(0).toUpperCase() + role.slice(1);
+  };
 
   const getRoleCount = (role) => {
     const entry = usersByRole?.find((r) => r._id === role);
@@ -117,8 +122,7 @@ export default function AdminDashboard({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={[styles.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        <AdminSidebar navigation={navigation} activeKey="AdminDashboard" />
+      <View style={styles.layout}>
 
         {/* Main Content */}
         <ScrollView
@@ -148,7 +152,7 @@ export default function AdminDashboard({ navigation }) {
             <StatCard
               title="Total Users"
               value={stats?.totalUsers || 0}
-              change="+10%"
+              change="Registered accounts"
               positive
               color={kineticColors.accent}
               width={responsive.isMobile ? "100%" : "48%"}
@@ -156,7 +160,7 @@ export default function AdminDashboard({ navigation }) {
             <StatCard
               title="Active NGOs"
               value={stats?.activeNGOs || 0}
-              change="+5%"
+              change="Approved organizations"
               positive
               color={kineticColors.foreground}
               width={responsive.isMobile ? "100%" : "48%"}
@@ -164,7 +168,7 @@ export default function AdminDashboard({ navigation }) {
             <StatCard
               title="Daily Activities"
               value={stats?.dailyActivities || 0}
-              change="+8%"
+              change="Requests today"
               positive
               color={kineticColors.mutedForeground}
               width={responsive.isMobile ? "100%" : "48%"}
@@ -190,7 +194,7 @@ export default function AdminDashboard({ navigation }) {
                       cells: [
                         u.name || "—",
                         u.email || "—",
-                        u.role?.charAt(0).toUpperCase() + u.role?.slice(1) || "—",
+                        formatRole(u.role),
                         u.approved ? "Active" : "Blocked",
                       ],
                       statusColor: u.approved ? kineticColors.foreground : kineticColors.error,
@@ -200,6 +204,7 @@ export default function AdminDashboard({ navigation }) {
             />
             <TouchableOpacity
               style={styles.viewAllButton}
+              accessibilityRole="button"
               onPress={() => navigation.navigate("ManageUsers")}
             >
               <Text style={styles.viewAllText}>View All Users →</Text>
@@ -221,6 +226,7 @@ export default function AdminDashboard({ navigation }) {
                   </View>
                   <TouchableOpacity
                     style={styles.approveButton}
+                    accessibilityRole="button"
                     onPress={() => handleApproveNGO(ngo._id)}
                   >
                     <Text style={styles.approveButtonText}>Approve</Text>
@@ -238,30 +244,42 @@ export default function AdminDashboard({ navigation }) {
           {/* ── Activity Monitoring Section ── */}
           <SectionHeader title="Activity Monitoring" icon="📈" />
           <View style={[styles.activityGrid, { flexDirection: responsive.chartRow ? "row" : "column" }]}>
-            {/* Daily Active Users Card */}
+            {/* Daily Requests Card */}
             <View style={[styles.sectionCard, styles.activityCard]}>
-              <Text style={styles.activityCardTitle}>Daily Active Users</Text>
+              <Text style={styles.activityCardTitle}>Daily Requests</Text>
               <Text style={styles.activityBigNumber}>{stats?.dailyActivities || 0}</Text>
               <Text style={styles.activitySubtext}>Last 7 Days</Text>
               <View style={styles.chartContainer}>
-                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, i) => {
-                  const heights = [45, 65, 55, 70, 80, 50, 60];
-                  return (
-                    <View key={day} style={styles.chartBarWrapper}>
-                      <View
-                        style={[
-                          styles.chartBar,
-                          {
-                            height: heights[i],
-                            backgroundColor:
-                              i === 4 ? kineticColors.accent : `${kineticColors.accent}80`,
-                          },
-                        ]}
-                      />
-                      <Text style={styles.chartLabel}>{day}</Text>
-                    </View>
-                  );
-                })}
+                {(() => {
+                  const series =
+                    dailyTrend.length > 0
+                      ? dailyTrend
+                      : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label) => ({ label, count: 0 }));
+                  const maxCount = Math.max(...series.map((d) => d.count), 1);
+                  return series.map((item, i) => {
+                    const barHeight = item.count === 0 ? 6 : Math.max(12, Math.round((item.count / maxCount) * 80));
+                    const isToday = i === series.length - 1;
+                    return (
+                      <View key={`${item.label}-${i}`} style={styles.chartBarWrapper}>
+                        <View
+                          style={[
+                            styles.chartBar,
+                            {
+                              height: barHeight,
+                              backgroundColor:
+                                item.count === 0
+                                  ? kineticColors.borderVariant
+                                  : isToday
+                                  ? kineticColors.accent
+                                  : `${kineticColors.accent}80`,
+                            },
+                          ]}
+                        />
+                        <Text style={styles.chartLabel}>{item.label}</Text>
+                      </View>
+                    );
+                  });
+                })()}
               </View>
             </View>
 
@@ -370,8 +388,6 @@ export default function AdminDashboard({ navigation }) {
           {/* Bottom padding */}
           <View style={{ height: responsive.showBottomBar ? 80 : 40 }} />
         </ScrollView>
-
-        <MobileBottomBar navigation={navigation} activeKey="AdminDashboard" />
       </View>
 
       {/* Document Viewer Modal */}
@@ -443,7 +459,7 @@ const Table = ({ headers, rows }) => (
   <View style={styles.table}>
     <View style={styles.tableHeader}>
       {headers.map((h, i) => (
-        <Text key={i} style={styles.tableHeaderText}>
+        <Text key={i} style={[styles.tableHeaderText, h === "Email" && { flex: 1.6, paddingRight: 12 }]}>
           {h}
         </Text>
       ))}
@@ -451,7 +467,7 @@ const Table = ({ headers, rows }) => (
     {rows.map((row, i) => (
       <View key={i} style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}>
         {row.cells.map((cell, j) => (
-          <View key={j} style={styles.cell}>
+          <View key={j} style={[styles.cell, headers[j] === "Email" && { flex: 1.6, paddingRight: 12 }]}>
             {j === headers.length - 1 && row.statusColor ? (
               <View style={styles.statusCellContainer}>
                 <View style={[styles.statusIndicator, { backgroundColor: row.statusColor }]} />
@@ -539,11 +555,16 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     minWidth: 140,
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
     padding: 22,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   statTitle: { color: kineticColors.mutedForeground, fontSize: 13, fontWeight: "500", marginBottom: 10 },
   statValue: {
@@ -571,13 +592,18 @@ const styles = StyleSheet.create({
 
   // Section card
   sectionCard: {
-    backgroundColor: kineticColors.background,
-    borderRadius: 14,
+    backgroundColor: kineticColors.surface,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
     padding: 20,
     marginBottom: 24,
     overflow: "hidden",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
 
   // Table
@@ -587,28 +613,27 @@ const styles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: `${kineticColors.accent}15`,
+    backgroundColor: kineticColors.accentContainer,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
   },
   tableHeaderText: {
     flex: 1,
-    color: kineticColors.accent,
+    color: kineticColors.accentForegroundContainer,
     fontWeight: "700",
     fontSize: 13,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
   },
   tableRow: {
     flexDirection: "row",
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderColor: `${kineticColors.border}60`,
+    borderColor: kineticColors.borderVariant,
   },
-  tableRowAlt: { backgroundColor: `${kineticColors.background}40` },
+  tableRowAlt: { backgroundColor: kineticColors.background },
   cell: { flex: 1, justifyContent: "center" },
   cellText: { color: kineticColors.foreground, fontSize: 14 },
   statusCellContainer: { flexDirection: "row", alignItems: "center", gap: 6 },
@@ -638,10 +663,10 @@ const styles = StyleSheet.create({
   approvalEmail: { color: kineticColors.mutedForeground, fontSize: 13, marginTop: 2 },
   approvalDate: { color: kineticColors.mutedForeground, fontSize: 12, marginTop: 4 },
   approveButton: {
-    backgroundColor: kineticColors.foreground,
+    backgroundColor: kineticColors.success,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   approveButtonText: { color: "#fff", fontWeight: "700", fontSize: 14 },
 
@@ -730,7 +755,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 8,
   },
-  verifyButton: { backgroundColor: kineticColors.foreground },
+  verifyButton: { backgroundColor: kineticColors.success },
   rejectButton: { backgroundColor: kineticColors.error },
   actionButtonText: { color: "#fff", fontWeight: "700", fontSize: 13 },
 
@@ -746,18 +771,20 @@ const styles = StyleSheet.create({
   // Modal styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
+    backgroundColor: kineticColors.overlay,
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
   },
   modalContent: {
-    backgroundColor: kineticColors.background,
-    borderRadius: 16,
+    backgroundColor: kineticColors.surface,
+    borderRadius: 20,
     width: "100%",
     maxWidth: 600,
     maxHeight: "85%",
     overflow: "hidden",
+    borderWidth: 1,
+    borderColor: kineticColors.borderVariant,
   },
   modalHeader: {
     flexDirection: "row",
@@ -765,8 +792,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderColor: kineticColors.border,
-    backgroundColor: kineticColors.background,
+    borderColor: kineticColors.borderVariant,
+    backgroundColor: kineticColors.surface,
   },
   modalTitle: { color: kineticColors.foreground, fontSize: 18, fontWeight: "700" },
   modalCloseBtn: {
@@ -790,5 +817,5 @@ const styles = StyleSheet.create({
     borderColor: kineticColors.border,
   },
   noDocsText: { color: kineticColors.mutedForeground, textAlign: "center", marginVertical: 40 },
-  viewDocsButton: { backgroundColor: kineticColors.mutedForeground },
+  viewDocsButton: { backgroundColor: kineticColors.info },
 });

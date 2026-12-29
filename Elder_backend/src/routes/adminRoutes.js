@@ -16,6 +16,9 @@ router.get(
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
+      const sevenDaysAgo = new Date(today);
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+
       // Run all queries in parallel for performance
       const [
         totalUsers,
@@ -30,6 +33,7 @@ router.get(
         flaggedReports,
         recentRequests,
         totalRequests,
+        dailyAgg,
       ] = await Promise.all([
         // Stat cards
         User.countDocuments(),
@@ -77,7 +81,35 @@ router.get(
 
         // Total requests ever
         Request.countDocuments(),
+
+        // Real 7-day request counts
+        Request.aggregate([
+          { $match: { createdAt: { $gte: sevenDaysAgo } } },
+          {
+            $group: {
+              _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+              count: { $sum: 1 },
+            },
+          },
+        ]),
       ]);
+
+      const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const dailyMap = {};
+      dailyAgg.forEach((d) => {
+        dailyMap[d._id] = d.count;
+      });
+      const dailyTrend = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(d.getDate() - i);
+        const key = d.toISOString().split("T")[0];
+        dailyTrend.push({
+          label: dayLabels[d.getDay()],
+          date: key,
+          count: dailyMap[key] || 0,
+        });
+      }
 
       res.json({
         stats: {
@@ -87,6 +119,7 @@ router.get(
           reportsPending,
           totalRequests,
         },
+        dailyTrend,
         usersByRole,
         requestsByType,
         requestsByStatus,

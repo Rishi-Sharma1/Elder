@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AdminSidebar, { MobileBottomBar } from "../components/AdminSidebar";
 import useResponsive from "../hooks/useResponsive";
 import api from "../api";
 
@@ -81,8 +80,7 @@ export default function AdminNGOApprovals({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={[styles.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        <AdminSidebar navigation={navigation} activeKey="AdminNGOApprovals" />
+      <View style={styles.layout}>
 
         <ScrollView
           style={styles.content}
@@ -93,7 +91,7 @@ export default function AdminNGOApprovals({ navigation }) {
         >
           <Text style={styles.heading}>NGO Approvals</Text>
           <Text style={styles.subheading}>
-            review and approve NGO registration requests
+            Review and approve NGO registration requests
           </Text>
 
           {/* Stats Row */}
@@ -225,8 +223,6 @@ export default function AdminNGOApprovals({ navigation }) {
 
           <View style={{ height: responsive.showBottomBar ? 80 : 40 }} />
         </ScrollView>
-
-        <MobileBottomBar navigation={navigation} activeKey="AdminNGOApprovals" />
       </View>
     </SafeAreaView>
   );
@@ -249,11 +245,16 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
     padding: 20,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   statTitle: { color: kineticColors.mutedForeground, fontSize: 13, fontWeight: "500", marginBottom: 8 },
   statValue: { fontSize: 32, fontWeight: "800", color: kineticColors.foreground },
@@ -263,13 +264,18 @@ const styles = StyleSheet.create({
   sectionIcon: { fontSize: 22 },
   sectionTitle: { fontSize: 20, fontWeight: "700", color: kineticColors.foreground },
   sectionCard: {
-    backgroundColor: kineticColors.background,
-    borderRadius: 14,
+    backgroundColor: kineticColors.surface,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
     padding: 4,
     marginBottom: 24,
     overflow: "hidden",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
 
   // NGO rows
@@ -296,37 +302,36 @@ const styles = StyleSheet.create({
   ngoDate: { color: kineticColors.mutedForeground, fontSize: 12, marginTop: 2 },
   ngoActions: { flexDirection: "row", gap: 8 },
   ngoBtn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
-  approveBtn: { backgroundColor: kineticColors.foreground },
-  rejectBtn: { backgroundColor: `${kineticColors.error}15`, borderWidth: 1, borderColor: `${kineticColors.error}40` },
+  approveBtn: { backgroundColor: kineticColors.success },
+  rejectBtn: { backgroundColor: kineticColors.errorContainer, borderWidth: 1, borderColor: kineticColors.error },
   ngoBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
 
   // Table
   table: { borderRadius: 10, overflow: "hidden" },
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: `${kineticColors.accent}15`,
+    backgroundColor: kineticColors.accentContainer,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
   },
   tableHeaderText: {
     flex: 1,
-    color: kineticColors.accent,
+    color: kineticColors.accentForegroundContainer,
     fontWeight: "700",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontSize: 13,
+    letterSpacing: 0.2,
   },
   tableRow: {
     flexDirection: "row",
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderColor: `${kineticColors.border}60`,
+    borderColor: kineticColors.borderVariant,
     alignItems: "center",
   },
-  tableRowAlt: { backgroundColor: `${kineticColors.background}40` },
+  tableRowAlt: { backgroundColor: kineticColors.background },
   cell: { flex: 1, justifyContent: "center" },
   cellName: { color: kineticColors.foreground, fontSize: 14, fontWeight: "600" },
   cellText: { color: kineticColors.foreground, fontSize: 13 },

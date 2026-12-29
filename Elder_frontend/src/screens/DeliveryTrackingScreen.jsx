@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import api from "../api";
-import ElderSidebar, { ElderMobileBottomBar } from "../components/ElderSidebar";
 import useResponsive from "../hooks/useResponsive";
 import {
   connectSocket,
@@ -178,9 +177,7 @@ export default function DeliveryTrackingScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={[styles.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        <ElderSidebar navigation={navigation} activeKey="DeliveryOrderScreen" />
-
+      <View style={styles.layout}>
         <View style={styles.mainContent}>
           {/* Map Section - Takes upper half */}
           <View style={styles.mapSection}>
@@ -372,8 +369,6 @@ export default function DeliveryTrackingScreen({ route, navigation }) {
             <View style={{ height: responsive.showBottomBar ? 80 : 40 }} />
           </ScrollView>
         </View>
-
-        <ElderMobileBottomBar navigation={navigation} activeKey="DeliveryOrderScreen" />
       </View>
     </SafeAreaView>
   );
@@ -398,7 +393,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#111",
+    backgroundColor: kineticColors.backgroundContainerHigh,
   },
   mapPlaceholderText: { color: kineticColors.mutedForeground },
   liveBadgeOverlay: {
@@ -443,11 +438,11 @@ const styles = StyleSheet.create({
     backgroundColor: kineticColors.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    shadowColor: "#000",
+    shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 10,
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 6,
   },
   sheetContent: {
     padding: 24,
@@ -571,11 +566,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
   },
   partnerInfo: {
     flexDirection: "row",
@@ -586,7 +581,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "#334155",
+    backgroundColor: kineticColors.accent,
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
@@ -635,11 +630,11 @@ const styles = StyleSheet.create({
 
   // Details Card
   detailsCard: {
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
   },
   detailsHeader: {
     flexDirection: "row",

@@ -1,90 +1,108 @@
-import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Text, Dimensions } from 'react-native';
-import Animated, { 
-  useAnimatedStyle, 
-  useSharedValue, 
-  withRepeat, 
-  withTiming, 
-  Easing 
-} from 'react-native-reanimated';
-import { kineticColors, kineticTypography, kineticBorders } from '../theme/kineticTokens';
+import React from 'react';
+import { View, StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAccessibility } from '../context/AccessibilityContext';
+import useResponsive from '../hooks/useResponsive';
+import { appFontFamily, displayFontFamily, kineticRadii } from '../theme/kineticTokens';
 
-export default function Marquee({
-  text,
-  speed = 50, // Lower is faster conceptually in terms of "pixels per second", here we will use it as a duration multiplier
-  textColor = kineticColors.accent,
-  bgColor = kineticColors.background,
-  textStyle,
-  style
-}) {
-  const [textWidth, setTextWidth] = useState(0);
-  const translateX = useSharedValue(0);
-  const { width } = Dimensions.get('window');
+const DEFAULT_STATS = [
+  { icon: 'people', value: '10,000+', label: 'Elders supported' },
+  { icon: 'heart', value: '5,000+', label: 'Active volunteers' },
+  { icon: 'business', value: '50+', label: 'Partner NGOs' },
+];
 
-  useEffect(() => {
-    if (textWidth > 0) {
-      translateX.value = 0;
-      // Duration based on text width to maintain constant speed
-      // The larger the text, the longer the duration needed to scroll it at same speed
-      const duration = (textWidth / speed) * 1000;
-      
-      translateX.value = withRepeat(
-        withTiming(-textWidth, {
-          duration: duration,
-          easing: Easing.linear,
-        }),
-        -1, // infinite repeat
-        false // don't reverse
-      );
-    }
-  }, [textWidth, speed]);
-
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ translateX: translateX.value }],
-    };
-  });
-
-  // We repeat the text multiple times to ensure the loop is seamless
-  // The first block scrolls off, the second takes its place
-  const repeatedText = `${text} \u2022 `.repeat(4);
+/**
+ * Calm, readable community impact strip (replaces the clipped neon marquee ticker).
+ */
+export default function Marquee({ stats = DEFAULT_STATS, style }) {
+  const { colors, scaleFont } = useAccessibility();
+  const { isMobile } = useResponsive();
 
   return (
-    <View style={[styles.container, { backgroundColor: bgColor }, style]}>
-      <Animated.View style={[styles.textRow, animatedStyle]}>
-        <Text
-          onLayout={(e) => {
-            // Divide by 4 because we repeated 4 times, we need the base width of the single segment
-            setTextWidth(e.nativeEvent.layout.width / 4);
-          }}
-          style={[styles.text, { color: textColor }, textStyle]}
-          numberOfLines={1}
-        >
-          {repeatedText}
-        </Text>
-        {/* We duplicate the text to fill the gap when the first one wraps around */}
-        <Text style={[styles.text, { color: textColor }, textStyle]} numberOfLines={1}>
-          {repeatedText}
-        </Text>
-      </Animated.View>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.accentContainer,
+          borderColor: colors.borderVariant,
+        },
+        style,
+      ]}
+    >
+      <View style={[styles.inner, isMobile && styles.innerMobile]}>
+        {stats.map((item) => (
+          <View key={item.label} style={styles.statItem}>
+            <View style={[styles.iconWrap, { backgroundColor: colors.surface }]}>
+              <Ionicons name={item.icon} size={20} color={colors.accent} />
+            </View>
+            <View>
+              <Text
+                style={[
+                  styles.value,
+                  { color: colors.accentForegroundContainer, fontSize: scaleFont(22) },
+                ]}
+              >
+                {item.value}
+              </Text>
+              <Text
+                style={[
+                  styles.label,
+                  { color: colors.foreground, fontSize: scaleFont(14) },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    overflow: 'hidden',
     width: '100%',
-    paddingVertical: 16,
-    borderTopWidth: kineticBorders.width,
-    borderBottomWidth: kineticBorders.width,
-    borderColor: kineticColors.border,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
   },
-  textRow: {
+  inner: {
     flexDirection: 'row',
-    width: 99999, // Ensure it doesn't wrap
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 20,
+    maxWidth: 1080,
+    width: '100%',
+    alignSelf: 'center',
   },
-  text: {
-    ...kineticTypography.subheading,
-  }
+  innerMobile: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    paddingHorizontal: 8,
+    gap: 16,
+  },
+  statItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: kineticRadii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  value: {
+    fontFamily: displayFontFamily,
+    fontWeight: '800',
+    lineHeight: 26,
+  },
+  label: {
+    fontFamily: appFontFamily,
+    fontWeight: '500',
+  },
 });

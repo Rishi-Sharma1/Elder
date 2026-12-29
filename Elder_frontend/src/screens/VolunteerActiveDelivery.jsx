@@ -561,11 +561,11 @@ const styles = StyleSheet.create({
     backgroundColor: kineticColors.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    shadowColor: "#000",
+    shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 10,
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 6,
   },
   sheetContent: {
     padding: 24,
@@ -699,10 +699,10 @@ const styles = StyleSheet.create({
 
   // Cards
   card: {
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
     padding: 20,
     gap: 16,
   },
@@ -725,7 +725,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#334155",
+    backgroundColor: kineticColors.accent,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -794,7 +794,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: kineticColors.background,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
     gap: 12,
   },
   checklistItemChecked: { 

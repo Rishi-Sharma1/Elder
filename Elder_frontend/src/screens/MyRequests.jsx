@@ -1,179 +1,189 @@
-import { kineticColors, kineticTypography } from '../theme/kineticTokens';
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
   FlatList,
   StyleSheet,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import api from "../api";
+import { useAccessibility } from "../context/AccessibilityContext";
+import KineticCard from "../components/KineticCard";
+import KineticButton from "../components/KineticButton";
+import {
+  appFontFamily,
+  displayFontFamily,
+  kineticRadii,
+} from "../theme/kineticTokens";
 
+const TYPE_META = {
+  medicine: { icon: "medkit", label: "Medicine", tintKey: "accentContainer", colorKey: "accent" },
+  food: { icon: "basket", label: "Food & Groceries", tintKey: "secondaryContainer", colorKey: "secondary" },
+  emergency: { icon: "alert-circle", label: "Emergency", tintKey: "errorContainer", colorKey: "error" },
+};
 
-
-export default function MyRequests() {
+export default function MyRequests({ navigation }) {
+  const { colors, scaleFont } = useAccessibility();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        const res = await api.get(
-          "/elder/requests"
-        );
-
-        setRequests(res.data);
-      } catch (error) {
-        console.log("FETCH REQUEST ERROR:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchRequests();
+  const fetchRequests = useCallback(async () => {
+    try {
+      const res = await api.get("/elder/requests");
+      setRequests(res.data || []);
+    } catch (error) {
+      console.log("FETCH REQUEST ERROR:", error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
+  useEffect(() => {
+    fetchRequests();
+  }, [fetchRequests]);
+
+  const getStatusMeta = (status) => {
+    const lower = status?.toLowerCase();
+    if (lower === "completed" || lower === "approved") {
+      return { bg: colors.successContainer, text: colors.success, label: lower === "completed" ? "Completed" : "Approved" };
+    }
+    if (lower === "assigned" || lower === "accepted") {
+      return { bg: colors.infoContainer, text: colors.info, label: lower === "assigned" ? "Assigned" : "Accepted" };
+    }
+    if (lower === "rejected" || lower === "cancelled") {
+      return { bg: colors.errorContainer, text: colors.error, label: lower === "rejected" ? "Rejected" : "Cancelled" };
+    }
+    return { bg: colors.secondaryContainer, text: colors.secondaryForegroundContainer, label: "Pending" };
+  };
+
   const renderItem = ({ item }) => {
-    const statusStyle =
-      item.status === "approved"
-        ? styles.approved
-        : item.status === "rejected"
-          ? styles.rejected
-          : styles.pending;
+    const typeKey = item.type?.toLowerCase();
+    const meta = TYPE_META[typeKey] || {
+      icon: "help-buoy",
+      label: item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1) : "Request",
+      tintKey: "accentContainer",
+      colorKey: "accent",
+    };
+    const status = getStatusMeta(item.status);
 
     return (
-      <View style={styles.card}>
-        <Text style={styles.type}>
-          {item.type?.toUpperCase()}
-        </Text>
+      <KineticCard style={styles.card}>
+        <View style={styles.topRow}>
+          <View style={styles.typeRow}>
+            <View style={[styles.typeIconWrap, { backgroundColor: colors[meta.tintKey] }]}>
+              <Ionicons name={meta.icon} size={20} color={colors[meta.colorKey]} />
+            </View>
+            <Text style={[styles.type, { color: colors.foreground, fontSize: scaleFont(18) }]}>
+              {meta.label}
+            </Text>
+          </View>
 
-        <Text style={styles.description}>
-          {item.description}
-        </Text>
-
-        <View style={styles.statusRow}>
-          <Text style={styles.statusLabel}>Status</Text>
-          <View style={[styles.statusBadge, statusStyle]}>
-            <Text style={styles.statusText}>
-              {item.status?.toUpperCase()}
+          <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+            <Text style={[styles.statusText, { color: status.text, fontSize: scaleFont(13) }]}>
+              {status.label}
             </Text>
           </View>
         </View>
-      </View>
+
+        <Text style={[styles.description, { color: colors.mutedForeground, fontSize: scaleFont(16) }]}>
+          {item.description}
+        </Text>
+
+        {item.createdAt ? (
+          <View style={styles.footerRow}>
+            <Ionicons name="calendar-outline" size={14} color={colors.mutedForeground} />
+            <Text style={[styles.dateText, { color: colors.mutedForeground, fontSize: scaleFont(13) }]}>
+              Submitted {new Date(item.createdAt).toLocaleDateString()}
+            </Text>
+          </View>
+        ) : null}
+      </KineticCard>
     );
   };
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#3B82F6" />
-      </SafeAreaView>
-    );
-  }
-
-  if (requests.length === 0) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <Text style={styles.emptyTitle}>
-          No requests submitted yet
-        </Text>
-        <Text style={styles.emptySub}>
-          Your help requests will appear here.
+      <SafeAreaView style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text style={[styles.emptySub, { color: colors.mutedForeground, marginTop: 12 }]}>
+          Loading your requests...
         </Text>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
         data={requests}
         keyExtractor={(item) => item._id}
         renderItem={renderItem}
-        contentContainerStyle={{ padding: 25 }}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchRequests();
+            }}
+            tintColor={colors.accent}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.headerBlock}>
+            <Text style={[styles.heading, { color: colors.foreground, fontSize: scaleFont(26) }]}>
+              My Help Requests
+            </Text>
+            <Text style={[styles.subheading, { color: colors.mutedForeground, fontSize: scaleFont(15) }]}>
+              Track the status of requests you have shared with volunteers and NGOs.
+            </Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <KineticCard variant="filled" style={styles.emptyCard}>
+            <Ionicons name="document-text-outline" size={44} color={colors.mutedForeground} />
+            <Text style={[styles.emptyTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+              No requests submitted yet
+            </Text>
+            <Text style={[styles.emptySub, { color: colors.mutedForeground, fontSize: scaleFont(15) }]}>
+              Whenever you need medicine, food, or daily assistance, your requests will appear here.
+            </Text>
+            <KineticButton
+              title="Create a Request"
+              onPress={() => navigation.navigate("CreateRequest")}
+              style={{ marginTop: 16 }}
+              icon={<Ionicons name="add" size={20} color="#FFFFFF" />}
+            />
+          </KineticCard>
+        }
       />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: kineticColors.background,
-  },
-
-  card: {
-    backgroundColor: kineticColors.background,
-    padding: 20,
-    borderRadius: 18,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: kineticColors.border,
-  },
-
-  type: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: kineticColors.foreground,
-    marginBottom: 8,
-  },
-
-  description: {
-    fontSize: 15,
-    color: kineticColors.mutedForeground,
-    marginBottom: 15,
-  },
-
-  statusRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  statusLabel: {
-    color: kineticColors.mutedForeground,
-    fontSize: 14,
-  },
-
-  statusBadge: {
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-  },
-
-  statusText: {
-    color: "#FFF",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  approved: {
-    backgroundColor: kineticColors.foreground,
-  },
-
-  rejected: {
-    backgroundColor: kineticColors.error,
-  },
-
-  pending: {
-    backgroundColor: kineticColors.mutedForeground,
-  },
-
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: kineticColors.background,
-  },
-
-  emptyTitle: {
-    fontSize: 20,
-    color: kineticColors.foreground,
-    marginBottom: 8,
-  },
-
-  emptySub: {
-    color: kineticColors.mutedForeground,
-  },
+  container: { flex: 1 },
+  listContent: { padding: 20, maxWidth: 820, width: "100%", alignSelf: "center", flexGrow: 1 },
+  headerBlock: { marginBottom: 20 },
+  heading: { fontFamily: displayFontFamily, fontWeight: "800", marginBottom: 4 },
+  subheading: { fontFamily: appFontFamily, lineHeight: 22 },
+  card: { padding: 20, marginBottom: 14 },
+  topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" },
+  typeRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  typeIconWrap: { width: 40, height: 40, borderRadius: kineticRadii.md, alignItems: "center", justifyContent: "center" },
+  type: { fontFamily: displayFontFamily, fontWeight: "700" },
+  description: { fontFamily: appFontFamily, lineHeight: 24, marginBottom: 12 },
+  footerRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dateText: { fontFamily: appFontFamily },
+  statusBadge: { paddingVertical: 5, paddingHorizontal: 12, borderRadius: kineticRadii.full },
+  statusText: { fontFamily: appFontFamily, fontWeight: "700" },
+  center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24 },
+  emptyCard: { alignItems: "center", padding: 32, gap: 8, marginTop: 12 },
+  emptyTitle: { fontFamily: displayFontFamily, fontWeight: "700", textAlign: "center" },
+  emptySub: { fontFamily: appFontFamily, textAlign: "center", lineHeight: 22 },
 });

@@ -6,7 +6,6 @@ import {
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AdminSidebar, { MobileBottomBar } from "../components/AdminSidebar";
 import useResponsive from "../hooks/useResponsive";
 import api from "../api";
 
@@ -57,8 +56,7 @@ export default function AdminFlaggedReports({ navigation }) {
 
   return (
     <SafeAreaView style={s.container}>
-      <View style={[s.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        <AdminSidebar navigation={navigation} activeKey="AdminFlaggedReports" />
+      <View style={s.layout}>
         <ScrollView style={s.content} contentContainerStyle={[s.cc, { padding: responsive.contentPadding }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={kineticColors.accent} />}>
 
@@ -160,14 +158,12 @@ export default function AdminFlaggedReports({ navigation }) {
             <View style={s.emptyCard}>
               <Text style={s.emptyIcon}>🎉</Text>
               <Text style={s.emptyTitle}>All Clear!</Text>
-              <Text style={s.emptyText}>No pending verification reports to review</Text>
+              <Text style={s.emptyText}>No pending verification requests to review</Text>
             </View>
           )}
 
           <View style={{ height: responsive.showBottomBar ? 80 : 40 }} />
         </ScrollView>
-
-        <MobileBottomBar navigation={navigation} activeKey="AdminFlaggedReports" />
       </View>
 
       {/* Document Viewer Modal */}
@@ -230,7 +226,7 @@ const s = StyleSheet.create({
   sub: { color: kineticColors.mutedForeground, marginBottom: 24, marginTop: 6, fontSize: 15 },
 
   statsRow: { gap: 16, marginBottom: 28 },
-  statCard: { flex: 1, backgroundColor: kineticColors.background, padding: 20, borderRadius: 14, borderWidth: 1, borderColor: kineticColors.border },
+  statCard: { flex: 1, backgroundColor: kineticColors.surface, padding: 20, borderRadius: 16, borderWidth: 1, borderColor: kineticColors.borderVariant, shadowColor: "#0F172A", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
   statLabel: { color: kineticColors.mutedForeground, fontSize: 13, fontWeight: "500", marginBottom: 8 },
   statBig: { fontSize: 32, fontWeight: "800", color: kineticColors.foreground },
 
@@ -239,8 +235,8 @@ const s = StyleSheet.create({
   sectionT: { fontSize: 20, fontWeight: "700", color: kineticColors.foreground },
 
   reportCard: {
-    backgroundColor: kineticColors.background, borderRadius: 14, borderWidth: 1, borderColor: kineticColors.border,
-    padding: 24, marginBottom: 16,
+    backgroundColor: kineticColors.surface, borderRadius: 16, borderWidth: 1, borderColor: kineticColors.borderVariant,
+    padding: 24, marginBottom: 16, shadowColor: "#0F172A", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1,
   },
   reportHeader: {
     flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 20,
@@ -275,13 +271,13 @@ const s = StyleSheet.create({
 
   actionsRow: { flexDirection: "row", gap: 10, flexWrap: "wrap", marginTop: 10 },
   actionBtn: { paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
-  viewBtn: { backgroundColor: kineticColors.mutedForeground },
-  verifyBtn: { backgroundColor: kineticColors.foreground },
-  rejectBtn: { backgroundColor: `${kineticColors.error}15`, borderWidth: 1, borderColor: `${kineticColors.error}40` },
+  viewBtn: { backgroundColor: kineticColors.info },
+  verifyBtn: { backgroundColor: kineticColors.success },
+  rejectBtn: { backgroundColor: kineticColors.errorContainer, borderWidth: 1, borderColor: kineticColors.error },
   actionBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
 
   emptyCard: {
-    backgroundColor: kineticColors.background, borderRadius: 14, borderWidth: 1, borderColor: kineticColors.border,
+    backgroundColor: kineticColors.surface, borderRadius: 16, borderWidth: 1, borderColor: kineticColors.borderVariant,
     padding: 48, alignItems: "center", gap: 12,
   },
   emptyIcon: { fontSize: 48 },
@@ -289,9 +285,9 @@ const s = StyleSheet.create({
   emptyText: { color: kineticColors.mutedForeground, fontSize: 15 },
   
   // Modal styles
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", alignItems: "center", padding: 20 },
-  modalContent: { backgroundColor: kineticColors.background, borderRadius: 16, width: "100%", maxWidth: 600, maxHeight: "85%", overflow: "hidden" },
-  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1, borderColor: kineticColors.border, backgroundColor: kineticColors.background },
+  modalOverlay: { flex: 1, backgroundColor: kineticColors.overlay, justifyContent: "center", alignItems: "center", padding: 20 },
+  modalContent: { backgroundColor: kineticColors.surface, borderRadius: 20, width: "100%", maxWidth: 600, maxHeight: "85%", overflow: "hidden", borderWidth: 1, borderColor: kineticColors.borderVariant },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1, borderColor: kineticColors.borderVariant, backgroundColor: kineticColors.surface },
   modalTitle: { color: kineticColors.foreground, fontSize: 18, fontWeight: "700" },
   modalCloseBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: kineticColors.border, justifyContent: "center", alignItems: "center" },
   modalCloseText: { color: kineticColors.foreground, fontSize: 16, fontWeight: "bold" },

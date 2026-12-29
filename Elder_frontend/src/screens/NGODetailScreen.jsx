@@ -1,18 +1,29 @@
-import { kineticColors, kineticTypography } from '../theme/kineticTokens';
-import { useContext, useEffect, useState, useCallback } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image, FlatList } from "react-native";
+import { useEffect, useState, useCallback } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  Image,
+  FlatList,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AuthContext } from "../context/AuthContext";
+import { Ionicons } from "@expo/vector-icons";
 import api from "../api";
-import useResponsive from "../hooks/useResponsive";
-
-
+import { useAccessibility } from "../context/AccessibilityContext";
+import KineticCard from "../components/KineticCard";
+import KineticButton from "../components/KineticButton";
+import {
+  appFontFamily,
+  displayFontFamily,
+  kineticRadii,
+} from "../theme/kineticTokens";
 
 export default function NGODetailScreen({ route, navigation }) {
   const { ngoId, ngoName } = route.params;
-  const { user } = useContext(AuthContext);
-  const responsive = useResponsive();
-  
+  const { colors, scaleFont } = useAccessibility();
+
   const [activeTab, setActiveTab] = useState("volunteers");
   const [members, setMembers] = useState({ volunteers: [], elders: [] });
   const [loading, setLoading] = useState(true);
@@ -23,10 +34,10 @@ export default function NGODetailScreen({ route, navigation }) {
       setLoading(true);
       setErrorMsg(null);
       const res = await api.get(`/ngo/details/${ngoId}/members`);
-      setMembers(res.data);
+      setMembers(res.data || { volunteers: [], elders: [] });
     } catch (err) {
       if (err.response?.status === 403) {
-        setErrorMsg("Access Denied: You must join this NGO to see its members.");
+        setErrorMsg("Access Denied: You must join this NGO to view its members.");
       } else {
         console.error("NGO MEMBERS FETCH ERROR:", err.response?.data || err);
         setErrorMsg("Failed to load members. Please try again later.");
@@ -41,26 +52,36 @@ export default function NGODetailScreen({ route, navigation }) {
   }, [fetchMembers]);
 
   const renderMember = ({ item }) => (
-    <View style={styles.memberCard}>
-      <View style={styles.memberAvatar}>
+    <KineticCard style={styles.memberCard}>
+      <View style={[styles.memberAvatar, { backgroundColor: colors.accentContainer }]}>
         {item.profilePhoto ? (
           <Image source={{ uri: item.profilePhoto }} style={styles.memberImage} />
         ) : (
-          <Text style={styles.memberAvatarText}>{item.name?.charAt(0)?.toUpperCase()}</Text>
+          <Text style={[styles.memberAvatarText, { color: colors.accentForegroundContainer }]}>
+            {item.name?.charAt(0)?.toUpperCase() || "M"}
+          </Text>
         )}
       </View>
       <View style={styles.memberInfo}>
-        <Text style={styles.memberName}>{item.name}</Text>
-        <Text style={styles.memberEmail}>{item.email}</Text>
-        {item.phone && <Text style={styles.memberPhone}>{item.phone}</Text>}
+        <Text style={[styles.memberName, { color: colors.foreground, fontSize: scaleFont(16) }]}>
+          {item.name}
+        </Text>
+        <Text style={[styles.memberEmail, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+          {item.email}
+        </Text>
+        {item.phone ? (
+          <Text style={[styles.memberPhone, { color: colors.accent, fontSize: scaleFont(14) }]}>
+            {item.phone}
+          </Text>
+        ) : null}
       </View>
-    </View>
+    </KineticCard>
   );
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color={kineticColors.accent} style={{ marginTop: 50 }} />
+      <SafeAreaView style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.accent} />
       </SafeAreaView>
     );
   }
@@ -68,57 +89,73 @@ export default function NGODetailScreen({ route, navigation }) {
   const currentList = activeTab === "volunteers" ? members.volunteers : members.elders;
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Custom Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backBtnText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{ngoName}</Text>
-        <View style={{ width: 40 }} />
-      </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.inner}>
+        <Text style={[styles.heading, { color: colors.foreground, fontSize: scaleFont(26) }]}>
+          {ngoName}
+        </Text>
 
-      <View style={styles.content}>
-        {/* Tabs */}
-        <View style={styles.tabs}>
-          <TouchableOpacity 
-            style={[styles.tab, activeTab === "volunteers" && styles.activeTab]}
-            onPress={() => setActiveTab("volunteers")}
-          >
-            <Text style={[styles.tabText, activeTab === "volunteers" && styles.activeTabText]}>
-              Volunteers ({members.volunteers.length})
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.tab, activeTab === "elders" && styles.activeTab]}
-            onPress={() => setActiveTab("elders")}
-          >
-            <Text style={[styles.tabText, activeTab === "elders" && styles.activeTabText]}>
-              Elders ({members.elders.length})
-            </Text>
-          </TouchableOpacity>
+        {/* Segmented Tabs */}
+        <View style={[styles.tabs, { backgroundColor: colors.backgroundContainerLow, borderColor: colors.borderVariant }]}>
+          {[
+            { key: "volunteers", label: `Volunteers (${members.volunteers.length})` },
+            { key: "elders", label: `Elders (${members.elders.length})` },
+          ].map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.tab, active && { backgroundColor: colors.accent }]}
+                onPress={() => setActiveTab(tab.key)}
+                accessibilityRole="button"
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    {
+                      color: active ? "#FFFFFF" : colors.mutedForeground,
+                      fontSize: scaleFont(15),
+                    },
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* List */}
         <FlatList
           data={currentList}
-          keyExtractor={(item) => item._id || Math.random().toString()}
+          keyExtractor={(item, idx) => item._id || String(idx)}
           renderItem={renderMember}
           contentContainerStyle={styles.listContainer}
           ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Text style={[styles.emptyText, errorMsg && { color: kineticColors.error, fontWeight: 'bold' }]}>
+            <KineticCard variant="filled" style={styles.emptyState}>
+              <Ionicons
+                name={errorMsg ? "lock-closed-outline" : "people-outline"}
+                size={40}
+                color={errorMsg ? colors.error : colors.mutedForeground}
+              />
+              <Text
+                style={[
+                  styles.emptyText,
+                  {
+                    color: errorMsg ? colors.error : colors.mutedForeground,
+                    fontSize: scaleFont(15),
+                  },
+                ]}
+              >
                 {errorMsg || `No ${activeTab} linked to this NGO yet.`}
               </Text>
               {errorMsg && (
-                <TouchableOpacity 
-                  style={styles.retryBtn}
+                <KineticButton
+                  title="Go to Partner NGOs"
                   onPress={() => navigation.navigate("NGOsScreen")}
-                >
-                  <Text style={styles.retryBtnText}>Go to Partner NGOs</Text>
-                </TouchableOpacity>
+                  size="small"
+                />
               )}
-            </View>
+            </KineticCard>
           }
         />
       </View>
@@ -127,46 +164,42 @@ export default function NGODetailScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: kineticColors.background },
-  header: { 
-    flexDirection: "row", alignItems: "center", padding: 16, 
-    borderBottomWidth: 1, borderBottomColor: kineticColors.border, backgroundColor: kineticColors.background 
+  container: { flex: 1 },
+  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  inner: { flex: 1, maxWidth: 860, width: "100%", alignSelf: "center", paddingTop: 16 },
+  heading: { fontFamily: displayFontFamily, fontWeight: "800", paddingHorizontal: 20, marginBottom: 14 },
+  tabs: {
+    flexDirection: "row",
+    marginHorizontal: 20,
+    padding: 5,
+    borderRadius: kineticRadii.md,
+    borderWidth: 1,
+    gap: 6,
+    marginBottom: 12,
   },
-  backBtn: { width: 40, height: 40, justifyContent: "center" },
-  backBtnText: { color: kineticColors.foreground, fontSize: 24 },
-  headerTitle: { flex: 1, color: kineticColors.foreground, fontSize: 18, fontWeight: "bold", textAlign: "center" },
-  content: { flex: 1 },
-  tabs: { 
-    flexDirection: "row", padding: 16, gap: 12, 
-    borderBottomWidth: 1, borderBottomColor: kineticColors.border
+  tab: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: kineticRadii.sm,
+    alignItems: "center",
   },
-  tab: { 
-    flex: 1, paddingVertical: 10, borderRadius: 8, 
-    backgroundColor: kineticColors.background, alignItems: "center",
-    borderWidth: 1, borderColor: kineticColors.border
-  },
-  activeTab: { backgroundColor: kineticColors.accent, borderColor: kineticColors.accent },
-  tabText: { color: kineticColors.mutedForeground, fontWeight: "600" },
-  activeTabText: { color: "#FFF" },
-  listContainer: { padding: 16, gap: 12 },
-  memberCard: { 
-    flexDirection: "row", backgroundColor: kineticColors.background, padding: 12, 
-    borderRadius: 12, alignItems: "center", borderWidth: 1, borderColor: kineticColors.border
-  },
-  memberAvatar: { 
-    width: 44, height: 44, borderRadius: 22, backgroundColor: "#334155", 
-    justifyContent: "center", alignItems: "center", marginRight: 12, overflow: "hidden"
+  tabText: { fontFamily: appFontFamily, fontWeight: "700" },
+  listContainer: { paddingHorizontal: 20, paddingBottom: 28, gap: 12 },
+  memberCard: { flexDirection: "row", padding: 16, alignItems: "center", gap: 14 },
+  memberAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
   },
   memberImage: { width: "100%", height: "100%" },
-  memberAvatarText: { color: kineticColors.foreground, fontSize: 18, fontWeight: "bold" },
+  memberAvatarText: { fontFamily: displayFontFamily, fontSize: 19, fontWeight: "800" },
   memberInfo: { flex: 1, gap: 2 },
-  memberName: { color: kineticColors.foreground, fontSize: 16, fontWeight: "600" },
-  memberEmail: { color: kineticColors.mutedForeground, fontSize: 12 },
-  memberPhone: { color: kineticColors.foreground, fontSize: 12 },
-  emptyState: { paddingVertical: 40, alignItems: "center" },
-  emptyText: { color: kineticColors.mutedForeground, fontSize: 14, textAlign: 'center', marginBottom: 12 },
-  retryBtn: { 
-    backgroundColor: kineticColors.accent, paddingVertical: 10, paddingHorizontal: 20, borderRadius: 8 
-  },
-  retryBtnText: { color: "#FFF", fontWeight: "bold" },
+  memberName: { fontFamily: displayFontFamily, fontWeight: "700" },
+  memberEmail: { fontFamily: appFontFamily },
+  memberPhone: { fontFamily: appFontFamily, fontWeight: "600" },
+  emptyState: { padding: 32, alignItems: "center", gap: 12, marginTop: 12 },
+  emptyText: { fontFamily: appFontFamily, textAlign: "center", lineHeight: 22 },
 });

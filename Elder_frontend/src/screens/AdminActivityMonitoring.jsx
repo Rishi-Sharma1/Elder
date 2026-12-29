@@ -5,7 +5,6 @@ import {
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AdminSidebar, { MobileBottomBar } from "../components/AdminSidebar";
 import useResponsive from "../hooks/useResponsive";
 import api from "../api";
 
@@ -44,7 +43,7 @@ export default function AdminActivityMonitoring({ navigation }) {
     );
   }
 
-  const { stats, usersByRole, requestsByType, requestsByStatus, recentRequests } = data || {};
+  const { stats, dailyTrend = [], usersByRole, requestsByType, requestsByStatus, recentRequests } = data || {};
   const getType = (t) => requestsByType?.find((r) => r._id === t)?.count || 0;
   const getStatus = (st) => requestsByStatus?.find((r) => r._id === st)?.count || 0;
   const getRole = (r) => usersByRole?.find((x) => x._id === r)?.count || 0;
@@ -70,8 +69,7 @@ export default function AdminActivityMonitoring({ navigation }) {
 
   return (
     <SafeAreaView style={s.container}>
-      <View style={[s.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        <AdminSidebar navigation={navigation} activeKey="AdminActivityMonitoring" />
+      <View style={s.layout}>
         <ScrollView style={s.content} contentContainerStyle={[s.cc, { padding: responsive.contentPadding }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={kineticColors.accent} />}>
           <Text style={s.heading}>Activity Monitoring</Text>
@@ -102,16 +100,39 @@ export default function AdminActivityMonitoring({ navigation }) {
               <Text style={s.chartTitle}>Daily Activity Trend</Text>
               <Text style={s.chartSub}>Last 7 Days</Text>
               <View style={s.barChart}>
-                {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d, i) => {
-                  const h = [40,60,50,75,90,55,65];
-                  return (
-                    <View key={d} style={s.barW}>
-                      <Text style={[s.barV, i===4&&{color:kineticColors.accent}]}>{Math.round(h[i]*0.8)}</Text>
-                      <View style={[s.bar, {height:h[i], backgroundColor: i===4?kineticColors.accent:`${kineticColors.accent}60`}]} />
-                      <Text style={s.barL}>{d}</Text>
-                    </View>
-                  );
-                })}
+                {(() => {
+                  const series =
+                    dailyTrend.length > 0
+                      ? dailyTrend
+                      : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label) => ({ label, count: 0 }));
+                  const maxCount = Math.max(...series.map((d) => d.count), 1);
+                  return series.map((item, i) => {
+                    const h = item.count === 0 ? 6 : Math.max(14, Math.round((item.count / maxCount) * 86));
+                    const isToday = i === series.length - 1;
+                    return (
+                      <View key={`${item.label}-${i}`} style={s.barW}>
+                        <Text style={[s.barV, isToday && item.count > 0 && { color: kineticColors.accent }]}>
+                          {item.count}
+                        </Text>
+                        <View
+                          style={[
+                            s.bar,
+                            {
+                              height: h,
+                              backgroundColor:
+                                item.count === 0
+                                  ? kineticColors.borderVariant
+                                  : isToday
+                                  ? kineticColors.accent
+                                  : `${kineticColors.accent}60`,
+                            },
+                          ]}
+                        />
+                        <Text style={s.barL}>{item.label}</Text>
+                      </View>
+                    );
+                  });
+                })()}
               </View>
             </View>
             {/* Request Types */}
@@ -223,8 +244,6 @@ export default function AdminActivityMonitoring({ navigation }) {
           </View>
           <View style={{height: responsive.showBottomBar ? 80 : 40}} />
         </ScrollView>
-
-        <MobileBottomBar navigation={navigation} activeKey="AdminActivityMonitoring" />
       </View>
     </SafeAreaView>
   );
@@ -239,12 +258,12 @@ const s = StyleSheet.create({
   heading:{fontSize:28,fontWeight:"800",color:kineticColors.foreground,letterSpacing:-0.5},
   sub:{color:kineticColors.mutedForeground,marginBottom:24,marginTop:6,fontSize:15},
   statsRow:{gap:16,marginBottom:24},
-  statCard:{flex:1,backgroundColor:kineticColors.background,padding:22,borderRadius:14,borderWidth:1,borderColor:kineticColors.border},
+  statCard:{flex:1,backgroundColor:kineticColors.surface,padding:22,borderRadius:16,borderWidth:1,borderColor:kineticColors.borderVariant,shadowColor:"#0F172A",shadowOffset:{width:0,height:1},shadowOpacity:0.05,shadowRadius:4,elevation:1},
   statLabel:{color:kineticColors.mutedForeground,fontSize:13,fontWeight:"500",marginBottom:8},
   statBig:{fontSize:36,fontWeight:"800",color:kineticColors.foreground},
   statSub:{color:kineticColors.mutedForeground,fontSize:12,marginTop:4},
   chartsGrid:{gap:16,marginBottom:24},
-  chartCard:{flex:1,backgroundColor:kineticColors.background,padding:24,borderRadius:14,borderWidth:1,borderColor:kineticColors.border},
+  chartCard:{flex:1,backgroundColor:kineticColors.surface,padding:24,borderRadius:16,borderWidth:1,borderColor:kineticColors.borderVariant,shadowColor:"#0F172A",shadowOffset:{width:0,height:1},shadowOpacity:0.05,shadowRadius:4,elevation:1},
   chartTitle:{color:kineticColors.foreground,fontSize:18,fontWeight:"700",marginBottom:4},
   chartSub:{color:kineticColors.mutedForeground,fontSize:13,marginBottom:20},
   barChart:{flexDirection:"row",justifyContent:"space-between",alignItems:"flex-end",height:120,gap:6,marginTop:8},
@@ -285,11 +304,11 @@ const s = StyleSheet.create({
   secH:{flexDirection:"row",alignItems:"center",gap:10,marginBottom:14,marginTop:8},
   secI:{fontSize:22},
   secT:{fontSize:20,fontWeight:"700",color:kineticColors.foreground},
-  tableCard:{backgroundColor:kineticColors.background,borderRadius:14,borderWidth:1,borderColor:kineticColors.border,overflow:"hidden",marginBottom:24},
-  tH:{flexDirection:"row",backgroundColor:`${kineticColors.accent}15`,paddingHorizontal:16,paddingVertical:14,borderBottomWidth:1,borderColor:kineticColors.border},
-  tHT:{flex:1,color:kineticColors.accent,fontWeight:"700",fontSize:12,textTransform:"uppercase",letterSpacing:0.5},
-  tR:{flexDirection:"row",paddingHorizontal:16,paddingVertical:14,borderBottomWidth:1,borderColor:`${kineticColors.border}60`,alignItems:"center"},
-  tRA:{backgroundColor:`${kineticColors.background}40`},
+  tableCard:{backgroundColor:kineticColors.surface,borderRadius:16,borderWidth:1,borderColor:kineticColors.borderVariant,overflow:"hidden",marginBottom:24,shadowColor:"#0F172A",shadowOffset:{width:0,height:1},shadowOpacity:0.05,shadowRadius:4,elevation:1},
+  tH:{flexDirection:"row",backgroundColor:kineticColors.accentContainer,paddingHorizontal:16,paddingVertical:14,borderBottomWidth:1,borderColor:kineticColors.borderVariant},
+  tHT:{flex:1,color:kineticColors.accentForegroundContainer,fontWeight:"700",fontSize:13,letterSpacing:0.2},
+  tR:{flexDirection:"row",paddingHorizontal:16,paddingVertical:14,borderBottomWidth:1,borderColor:kineticColors.borderVariant,alignItems:"center"},
+  tRA:{backgroundColor:kineticColors.background},
   cell:{flex:1,justifyContent:"center"},
   cT:{color:kineticColors.foreground,fontSize:13},
   typeBadge:{paddingHorizontal:10,paddingVertical:4,borderRadius:6,alignSelf:"flex-start"},

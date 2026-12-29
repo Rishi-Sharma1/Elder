@@ -1,26 +1,24 @@
-import { kineticColors, kineticTypography } from '../theme/kineticTokens';
-import { useContext, useEffect, useState, useCallback } from "react";
+import { useContext, useState, useCallback } from "react";
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
-  Platform,
   ActivityIndicator,
-  Image,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { AuthContext } from "../context/AuthContext";
+import { useAccessibility } from "../context/AccessibilityContext";
 import api from "../api";
 import useResponsive from "../hooks/useResponsive";
-import NGOSidebar, { NGOMobileBottomBar } from "../components/NGOSidebar";
-
-
+import KineticCard from "../components/KineticCard";
+import { appFontFamily, displayFontFamily, kineticRadii } from "../theme/kineticTokens";
 
 export default function NGODashboard({ navigation }) {
   const { user } = useContext(AuthContext);
+  const { colors, scaleFont } = useAccessibility();
 
   const [volunteerCount, setVolunteerCount] = useState(0);
   const [openRequests, setOpenRequests] = useState(0);
@@ -33,21 +31,15 @@ export default function NGODashboard({ navigation }) {
     useCallback(() => {
       const fetchDashboard = async () => {
         try {
-          const statsRes = await api.get(
-            "/ngo/stats"
-          );
+          const [statsRes, completedRes] = await Promise.all([
+            api.get("/ngo/stats"),
+            api.get("/ngo/completed"),
+          ]);
 
-          setVolunteerCount(statsRes.data.volunteers);
-          setOpenRequests(statsRes.data.openRequests);
-          setCompletedCount(statsRes.data.completedTasks);
-
-          const completedRes = await api.get(
-            "/ngo/completed"
-          );
-
-          setVolunteerCount(statsRes.data.volunteers);
-          setCompletedCount(statsRes.data.completedTasks);
-          setRecent(completedRes.data);
+          setVolunteerCount(statsRes.data.volunteers || 0);
+          setOpenRequests(statsRes.data.openRequests || 0);
+          setCompletedCount(statsRes.data.completedTasks || 0);
+          setRecent(completedRes.data || []);
         } catch (err) {
           console.log("NGO DASHBOARD ERROR:", err.response?.data || err);
         } finally {
@@ -59,209 +51,165 @@ export default function NGODashboard({ navigation }) {
     }, [])
   );
 
-  if (loading)
+  if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
+        <ActivityIndicator size="large" color={colors.accent} />
       </SafeAreaView>
     );
+  }
+
+  const metrics = [
+    {
+      title: "Active Volunteers",
+      value: volunteerCount,
+      icon: "people",
+      color: colors.info,
+      tint: colors.infoContainer,
+      onPress: () => navigation.navigate("NGOVolunteers"),
+    },
+    {
+      title: "Open Requests",
+      value: openRequests,
+      icon: "list",
+      color: colors.secondary,
+      tint: colors.secondaryContainer,
+      onPress: () => navigation.navigate("NGORequests"),
+    },
+    {
+      title: "Completed Tasks",
+      value: completedCount,
+      icon: "checkmark-circle",
+      color: colors.success,
+      tint: colors.successContainer,
+      onPress: () => navigation.navigate("NGOStats"),
+    },
+  ];
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={[styles.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        <NGOSidebar navigation={navigation} activeKey="NGODashboard" />
-
-        <ScrollView style={styles.content}>
-          <Text style={styles.heading}>Dashboard</Text>
-          <Text style={styles.subheading}>
-            Overview of activities and performance
-          </Text>
-
-          <Text style={styles.sectionTitle}>Key Metrics</Text>
-
-          <View style={[
-            styles.metricsRow, 
-            { 
-              flexDirection: "row", 
-              flexWrap: "wrap", 
-              justifyContent: "center",
-              gap: 15,
-              marginBottom: 30 
-            }
-          ]}>
-            <MetricCard
-              title="Active Volunteers"
-              value={volunteerCount}
-              width={responsive.isMobile ? "100%" : "48%"}
-            />
-
-            <MetricCard
-              title="Open Requests"
-              value={openRequests}
-              width={responsive.isMobile ? "100%" : "48%"}
-            />
-
-            <MetricCard
-              title="Completed Tasks"
-              value={completedCount}
-              width={responsive.isMobile ? "100%" : "100%"}
-            />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.layout}>
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={[styles.contentContainer, { padding: responsive.contentPadding }]}
+        >
+          <View style={styles.headerBlock}>
+            <Text style={[styles.heading, { color: colors.foreground, fontSize: scaleFont(28) }]}>
+              {user?.name ? `${user.name} Dashboard` : "NGO Dashboard"}
+            </Text>
+            <Text style={[styles.subheading, { color: colors.mutedForeground, fontSize: scaleFont(16) }]}>
+              Overview of volunteer coordination, requests, and completed care tasks.
+            </Text>
           </View>
 
+          <Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+            Key Metrics
+          </Text>
 
-          <Text style={styles.sectionTitle}>Recent Activities</Text>
+          <View style={styles.metricsRow}>
+            {metrics.map((m) => (
+              <View
+                key={m.title}
+                style={{ width: responsive.isMobile ? "100%" : "31.5%", flexGrow: 1, minWidth: 180 }}
+              >
+                <KineticCard
+                  style={[styles.metricCard, { borderTopColor: m.color, borderTopWidth: 4 }]}
+                  onPress={m.onPress}
+                >
+                  <View style={styles.metricTop}>
+                    <Text style={[styles.metricTitle, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+                      {m.title}
+                    </Text>
+                    <View style={[styles.metricIconWrap, { backgroundColor: m.tint }]}>
+                      <Ionicons name={m.icon} size={18} color={m.color} />
+                    </View>
+                  </View>
+                  <Text style={[styles.metricValue, { color: colors.foreground, fontSize: scaleFont(32) }]}>
+                    {m.value}
+                  </Text>
+                </KineticCard>
+              </View>
+            ))}
+          </View>
 
-          <Table
-            headers={["Elder", "Type", "Volunteer", "Status"]}
-            rows={
-              recent.length > 0
-                ? recent.map((r) => [
-                  r.elder?.name || "N/A",
-                  r.type || "N/A",
-                  r.volunteer?.name || "N/A",
-                  "Completed",
-                ])
-                : [["No completed tasks yet", "", "", ""]]
-            }
-          />
+          <Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+            Recent Completed Activities
+          </Text>
+
+          <KineticCard style={styles.tableCard}>
+            <View style={[styles.tableHeader, { backgroundColor: colors.backgroundContainerLow, borderBottomColor: colors.borderVariant }]}>
+              {["Elder", "Type", "Volunteer", "Status"].map((h) => (
+                <Text key={h} style={[styles.tableHeaderText, { color: colors.mutedForeground, fontSize: scaleFont(13) }]}>
+                  {h}
+                </Text>
+              ))}
+            </View>
+
+            {recent.length > 0 ? (
+              recent.map((r, i) => (
+                <View
+                  key={r._id || i}
+                  style={[
+                    styles.tableRow,
+                    {
+                      borderTopColor: colors.borderVariant,
+                      backgroundColor: i % 2 === 1 ? colors.background : colors.surface,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.cellText, { color: colors.foreground, fontWeight: "600", fontSize: scaleFont(14) }]}>
+                    {r.elder?.name || "N/A"}
+                  </Text>
+                  <Text style={[styles.cellText, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+                    {r.type ? r.type.charAt(0).toUpperCase() + r.type.slice(1) : "N/A"}
+                  </Text>
+                  <Text style={[styles.cellText, { color: colors.foreground, fontSize: scaleFont(14) }]}>
+                    {r.volunteer?.name || "N/A"}
+                  </Text>
+                  <View style={styles.statusCell}>
+                    <View style={[styles.statusBadge, { backgroundColor: colors.successContainer }]}>
+                      <Text style={[styles.statusText, { color: colors.success }]}>Completed</Text>
+                    </View>
+                  </View>
+                </View>
+              ))
+            ) : (
+              <View style={styles.emptyRow}>
+                <Text style={[styles.emptyText, { color: colors.mutedForeground, fontSize: scaleFont(15) }]}>
+                  No completed tasks recorded yet.
+                </Text>
+              </View>
+            )}
+          </KineticCard>
         </ScrollView>
       </View>
-      <NGOMobileBottomBar navigation={navigation} activeKey="NGODashboard" />
     </SafeAreaView>
   );
 }
 
-const SidebarItem = ({ label, active, onPress }) => (
-  <TouchableOpacity
-    onPress={onPress}
-    style={[styles.sidebarItem, active && { backgroundColor: kineticColors.background }]}
-  >
-    <Text style={styles.sidebarText}>{label}</Text>
-  </TouchableOpacity>
-);
-
-const MetricCard = ({ title, value, width }) => (
-  <View style={[styles.metricCard, { width: width || "100%" }]}>
-    <Text style={styles.metricTitle}>{title}</Text>
-    <Text style={styles.metricValue}>{value}</Text>
-  </View>
-);
-
-const Table = ({ headers, rows }) => (
-  <View style={styles.table}>
-    <View style={styles.tableHeader}>
-      {headers.map((h, i) => (
-        <Text key={i} style={styles.tableHeaderText}>
-          {h}
-        </Text>
-      ))}
-    </View>
-
-    {rows.map((row, i) => (
-      <View key={i} style={styles.tableRow}>
-        {row.map((cell, j) => (
-          <View key={j} style={styles.cell}>
-            <Text style={styles.cellText}>{cell}</Text>
-          </View>
-        ))}
-      </View>
-    ))}
-  </View>
-);
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: kineticColors.background },
-  layout: {
-    flex: 1,
-  },
-  sidebar: {
-    width: 250,
-    backgroundColor: kineticColors.background,
-    padding: 20,
-  },
-  sidebarHeader: {
-    marginBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: kineticColors.border,
-    paddingBottom: 20,
-  },
-  logo: { fontSize: 20, fontWeight: "bold", color: kineticColors.foreground },
-  hub: { color: kineticColors.mutedForeground },
-
-  profileSection: {
-    paddingBottom: 20,
-    marginBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: kineticColors.border,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: kineticColors.border,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  avatarText: { fontSize: 20, color: kineticColors.foreground, fontWeight: "bold" },
-  profileInfo: { flex: 1 },
-  profileName: { color: kineticColors.foreground, fontWeight: "bold", fontSize: 15, marginBottom: 2 },
-  profileRole: { color: kineticColors.mutedForeground, fontSize: 12 },
-
-  sidebarItem: { padding: 12, borderRadius: 10, marginBottom: 8 },
-  sidebarText: { color: kineticColors.foreground },
-  content: { flex: 1, padding: 24 },
-  heading: { fontSize: 28, fontWeight: "bold", color: kineticColors.foreground },
-  subheading: { color: kineticColors.mutedForeground, marginBottom: 25 },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: kineticColors.foreground,
-    marginBottom: 15,
-    marginTop: 20,
-  },
-  metricsRow: {
-    gap: 15,
-    marginBottom: 30,
-  },
-  metricCard: {
-    flex: 1,
-    backgroundColor: kineticColors.background,
-    padding: 20,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: kineticColors.border,
-  },
-  metricTitle: { color: kineticColors.mutedForeground, marginBottom: 10 },
-  metricValue: {
-    fontSize: 26,
-    fontWeight: "bold",
-    color: kineticColors.foreground,
-  },
-  table: {
-    borderWidth: 1,
-    borderColor: kineticColors.border,
-    borderRadius: 10,
-    overflow: "hidden",
-  },
-  tableHeader: {
-    flexDirection: "row",
-    backgroundColor: kineticColors.background,
-    padding: 12,
-  },
-  tableHeaderText: {
-    flex: 1,
-    color: kineticColors.mutedForeground,
-    fontWeight: "600",
-  },
-  tableRow: {
-    flexDirection: "row",
-    padding: 12,
-    borderTopWidth: 1,
-    borderColor: kineticColors.border,
-  },
-  cell: { flex: 1 },
-  cellText: { color: kineticColors.foreground },
+  container: { flex: 1 },
+  layout: { flex: 1 },
+  content: { flex: 1 },
+  contentContainer: { maxWidth: 1120, width: "100%", alignSelf: "center" },
+  headerBlock: { marginBottom: 24 },
+  heading: { fontFamily: displayFontFamily, fontWeight: "800", marginBottom: 6 },
+  subheading: { fontFamily: appFontFamily },
+  sectionTitle: { fontFamily: displayFontFamily, fontWeight: "700", marginBottom: 14, marginTop: 8 },
+  metricsRow: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginBottom: 28 },
+  metricCard: { padding: 20 },
+  metricTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
+  metricIconWrap: { width: 34, height: 34, borderRadius: kineticRadii.full, alignItems: "center", justifyContent: "center" },
+  metricTitle: { fontFamily: appFontFamily, fontWeight: "600" },
+  metricValue: { fontFamily: displayFontFamily, fontWeight: "800" },
+  tableCard: { padding: 0, overflow: "hidden" },
+  tableHeader: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1 },
+  tableHeaderText: { flex: 1, fontFamily: appFontFamily, fontWeight: "700" },
+  tableRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1 },
+  cellText: { flex: 1, fontFamily: appFontFamily, paddingRight: 8 },
+  statusCell: { flex: 1, alignItems: "flex-start" },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: kineticRadii.full },
+  statusText: { fontFamily: appFontFamily, fontSize: 12, fontWeight: "700" },
+  emptyRow: { padding: 28, alignItems: "center" },
+  emptyText: { fontFamily: appFontFamily },
 });

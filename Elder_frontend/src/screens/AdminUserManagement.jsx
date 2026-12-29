@@ -1,5 +1,6 @@
 import { kineticColors, kineticTypography } from '../theme/kineticTokens';
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
 import {
   View,
   Text,
@@ -14,14 +15,28 @@ import {
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AdminSidebar, { MobileBottomBar } from "../components/AdminSidebar";
 import useResponsive from "../hooks/useResponsive";
 import api from "../api";
 
 
 
 export default function AdminUserManagement({ navigation }) {
+  const { user: currentUser } = useContext(AuthContext);
   const responsive = useResponsive();
+
+  const formatRole = (role) => {
+    if (!role) return "—";
+    if (role.toLowerCase() === "ngo") return "NGO";
+    return role.charAt(0).toUpperCase() + role.slice(1);
+  };
+
+  const formatVerification = (status) => {
+    if (!status || status === "not_uploaded" || status === "not_verified") return "Not Uploaded";
+    if (status === "verified" || status === "approved") return "Verified";
+    if (status === "pending") return "Pending";
+    if (status === "rejected") return "Rejected";
+    return status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  };
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -112,8 +127,7 @@ export default function AdminUserManagement({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={[styles.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        <AdminSidebar navigation={navigation} activeKey="AdminUserManagement" />
+      <View style={styles.layout}>
 
         <ScrollView
           style={styles.content}
@@ -158,7 +172,7 @@ export default function AdminUserManagement({ navigation }) {
                     roleFilter === role && styles.filterTabTextActive,
                   ]}
                 >
-                  {role.charAt(0).toUpperCase() + role.slice(1)} ({roleCounts[role]})
+                  {formatRole(role)} ({roleCounts[role]})
                 </Text>
               </TouchableOpacity>
             ))}
@@ -172,6 +186,7 @@ export default function AdminUserManagement({ navigation }) {
                   key={i}
                   style={[
                     styles.tableHeaderText,
+                    i === 1 && { flex: 1.6, paddingRight: 12 },
                     i === 5 && { flex: 1.5 },
                   ]}
                 >
@@ -191,13 +206,13 @@ export default function AdminUserManagement({ navigation }) {
                   <View style={styles.cell}>
                     <Text style={styles.cellName}>{u.name || "—"}</Text>
                   </View>
-                  <View style={styles.cell}>
+                  <View style={[styles.cell, { flex: 1.6, paddingRight: 12 }]}>
                     <Text style={styles.cellText} numberOfLines={1}>{u.email || "—"}</Text>
                   </View>
                   <View style={styles.cell}>
                     <View style={[styles.roleBadge, { backgroundColor: getRoleColor(u.role) + "20" }]}>
                       <Text style={[styles.roleBadgeText, { color: getRoleColor(u.role) }]}>
-                        {u.role?.charAt(0).toUpperCase() + u.role?.slice(1)}
+                        {formatRole(u.role)}
                       </Text>
                     </View>
                   </View>
@@ -233,15 +248,20 @@ export default function AdminUserManagement({ navigation }) {
                         },
                       ]}
                     >
-                      {u.verification?.status
-                        ? u.verification.status.charAt(0).toUpperCase() +
-                          u.verification.status.slice(1)
-                        : "None"}
+                      {formatVerification(u.verification?.status)}
                     </Text>
                   </View>
                   <View style={[styles.cell, { flex: 1.5 }]}>
+                    {u._id === currentUser?._id ? (
+                      <View style={[styles.roleBadge, { backgroundColor: kineticColors.accentContainer }]}>
+                        <Text style={[styles.roleBadgeText, { color: kineticColors.accentForegroundContainer }]}>
+                          You
+                        </Text>
+                      </View>
+                    ) : (
                     <View style={styles.actionsRow}>
                       <TouchableOpacity
+                        accessibilityRole="button"
                         style={[
                           styles.actionBtn,
                           {
@@ -262,12 +282,14 @@ export default function AdminUserManagement({ navigation }) {
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
+                        accessibilityRole="button"
                         style={[styles.actionBtn, { backgroundColor: `${kineticColors.error}20` }]}
                         onPress={() => handleDelete(u._id, u.name)}
                       >
                         <Text style={[styles.actionBtnText, { color: kineticColors.error }]}>Delete</Text>
                       </TouchableOpacity>
                     </View>
+                    )}
                   </View>
                 </View>
               ))
@@ -276,8 +298,6 @@ export default function AdminUserManagement({ navigation }) {
 
           <View style={{ height: responsive.showBottomBar ? 80 : 40 }} />
         </ScrollView>
-
-        <MobileBottomBar navigation={navigation} activeKey="AdminUserManagement" />
       </View>
     </SafeAreaView>
   );
@@ -308,9 +328,9 @@ const styles = StyleSheet.create({
   searchInputWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: kineticColors.background,
-    borderRadius: 10,
-    borderWidth: 1,
+    backgroundColor: kineticColors.surface,
+    borderRadius: 12,
+    borderWidth: 1.5,
     borderColor: kineticColors.border,
     paddingHorizontal: 16,
     gap: 10,
@@ -334,51 +354,55 @@ const styles = StyleSheet.create({
   filterTab: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: kineticColors.background,
-    borderWidth: 1,
+    borderRadius: 999,
+    backgroundColor: kineticColors.surface,
+    borderWidth: 1.5,
     borderColor: kineticColors.border,
   },
   filterTabActive: {
-    backgroundColor: `${kineticColors.accent}20`,
+    backgroundColor: kineticColors.accentContainer,
     borderColor: kineticColors.accent,
   },
-  filterTabText: { color: kineticColors.mutedForeground, fontSize: 13, fontWeight: "600" },
-  filterTabTextActive: { color: kineticColors.accent },
+  filterTabText: { color: kineticColors.mutedForeground, fontSize: 14, fontWeight: "600" },
+  filterTabTextActive: { color: kineticColors.accentForegroundContainer },
 
   // Table
   tableCard: {
-    backgroundColor: kineticColors.background,
-    borderRadius: 14,
+    backgroundColor: kineticColors.surface,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
     overflow: "hidden",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: `${kineticColors.accent}15`,
+    backgroundColor: kineticColors.accentContainer,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
   },
   tableHeaderText: {
     flex: 1,
-    color: kineticColors.accent,
+    color: kineticColors.accentForegroundContainer,
     fontWeight: "700",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontSize: 13,
+    letterSpacing: 0.2,
   },
   tableRow: {
     flexDirection: "row",
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderColor: `${kineticColors.border}60`,
+    borderColor: kineticColors.borderVariant,
     alignItems: "center",
   },
-  tableRowAlt: { backgroundColor: `${kineticColors.background}40` },
+  tableRowAlt: { backgroundColor: kineticColors.background },
   cell: { flex: 1, justifyContent: "center" },
   cellName: { color: kineticColors.foreground, fontSize: 14, fontWeight: "600" },
   cellText: { color: kineticColors.foreground, fontSize: 13 },

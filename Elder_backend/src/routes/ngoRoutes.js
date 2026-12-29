@@ -13,9 +13,15 @@ router.get(
   requireRole("ngo"),
   async (req, res) => {
     try {
+      const elders = await User.countDocuments({
+        role: "elder",
+      });
+
       const volunteers = await User.countDocuments({
         role: "volunteer",
       });
+
+      const requests = await Request.countDocuments();
 
       const openRequests = await Request.countDocuments({
         status: "pending",
@@ -26,7 +32,9 @@ router.get(
       });
 
       res.json({
+        elders,
         volunteers,
+        requests,
         openRequests,
         completedTasks,
       });

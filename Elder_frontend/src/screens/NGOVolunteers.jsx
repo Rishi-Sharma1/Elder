@@ -1,94 +1,128 @@
-import { kineticColors, kineticTypography } from '../theme/kineticTokens';
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
   FlatList,
   StyleSheet,
   ActivityIndicator,
-  Platform,
-  TouchableOpacity,
+  RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import api from "../api";
+import { useAccessibility } from "../context/AccessibilityContext";
+import KineticCard from "../components/KineticCard";
+import {
+  appFontFamily,
+  displayFontFamily,
+  kineticRadii,
+} from "../theme/kineticTokens";
 
-
-
-export default function NGOVolunteers({ navigation }) {
+export default function NGOVolunteers() {
+  const { colors, scaleFont } = useAccessibility();
   const [volunteers, setVolunteers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchVolunteers = useCallback(async () => {
+    try {
+      const res = await api.get("/ngo/volunteers");
+      setVolunteers(res.data || []);
+    } catch (err) {
+      console.error("FETCH NGO VOLUNTEERS ERROR:", err.response?.data || err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchVolunteers = async () => {
-      try {
-        const res = await api.get(
-          "/ngo/volunteers"
-        );
-
-        setVolunteers(res.data);
-      } catch (err) {
-        console.error("FETCH NGO VOLUNTEERS ERROR:", err.response?.data || err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchVolunteers();
-  }, []);
+  }, [fetchVolunteers]);
+
+  const getStatusMeta = (status) => {
+    const lower = status?.toLowerCase();
+    if (lower === "approved" || lower === "verified") {
+      return { bg: colors.successContainer, text: colors.success, label: "Verified" };
+    }
+    if (lower === "rejected") {
+      return { bg: colors.errorContainer, text: colors.error, label: "Rejected" };
+    }
+    if (lower === "pending") {
+      return { bg: colors.secondaryContainer, text: colors.secondaryForegroundContainer, label: "Pending" };
+    }
+    return { bg: colors.backgroundContainerHigh, text: colors.mutedForeground, label: "Not Verified" };
+  };
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#3B82F6" />
-      </SafeAreaView>
-    );
-  }
-
-  if (volunteers.length === 0) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <Text style={styles.emptyText}>No volunteers registered.</Text>
+      <SafeAreaView style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.accent} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
         data={volunteers}
         keyExtractor={(item) => item._id}
-        contentContainerStyle={{ padding: 24 }}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchVolunteers();
+            }}
+            tintColor={colors.accent}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.headerBlock}>
+            <Text style={[styles.heading, { color: colors.foreground, fontSize: scaleFont(26) }]}>
+              Volunteers
+            </Text>
+            <Text style={[styles.subheading, { color: colors.mutedForeground, fontSize: scaleFont(15) }]}>
+              View registered volunteers and their ID verification status.
+            </Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <KineticCard variant="filled" style={styles.emptyCard}>
+            <Ionicons name="people-outline" size={44} color={colors.mutedForeground} />
+            <Text style={[styles.emptyTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+              No volunteers registered yet
+            </Text>
+          </KineticCard>
+        }
         renderItem={({ item }) => {
-          const status = item.verification?.status || "Not Verified";
-
-          const statusColor =
-            status === "approved"
-              ? kineticColors.foreground
-              : status === "rejected"
-                ? kineticColors.error
-                : status === "not_verified"
-                  ? "#64748B"
-                  : kineticColors.mutedForeground;
-
+          const badge = getStatusMeta(item.verification?.status);
           return (
-            <View style={styles.card}>
+            <KineticCard style={styles.card}>
               <View style={styles.row}>
-                <View>
-                  <Text style={styles.name}>{item.name || "Volunteer"}</Text>
-                  <Text style={styles.email}>{item.email}</Text>
+                <View style={[styles.avatar, { backgroundColor: colors.infoContainer }]}>
+                  <Text style={[styles.avatarText, { color: colors.infoForegroundContainer }]}>
+                    {item.name?.charAt(0)?.toUpperCase() || "V"}
+                  </Text>
                 </View>
 
-                <View
-                  style={[styles.statusBadge, { backgroundColor: statusColor }]}
-                >
-                  <Text style={styles.statusText}>
-                    {status === "not_verified"
-                      ? "NOT VERIFIED"
-                      : status.replace("_", " ").toUpperCase()}
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.name, { color: colors.foreground, fontSize: scaleFont(17) }]}>
+                    {item.name || "Volunteer"}
+                  </Text>
+                  <Text style={[styles.email, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+                    {item.email}
+                  </Text>
+                </View>
+
+                <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+                  <Text style={[styles.statusText, { color: badge.text }]}>
+                    {badge.label}
                   </Text>
                 </View>
               </View>
-            </View>
+            </KineticCard>
           );
         }}
       />
@@ -97,59 +131,20 @@ export default function NGOVolunteers({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: kineticColors.background,
-  },
-
-  card: {
-    backgroundColor: kineticColors.background,
-    padding: 18,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: kineticColors.border,
-    marginBottom: 14,
-  },
-
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  name: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: kineticColors.foreground,
-    marginBottom: 4,
-  },
-
-  email: {
-    fontSize: 14,
-    color: kineticColors.mutedForeground,
-  },
-
-  statusBadge: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-  },
-
-  statusText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: kineticColors.background,
-  },
-
-  emptyText: {
-    fontSize: 18,
-    color: kineticColors.mutedForeground,
-  },
+  container: { flex: 1 },
+  listContent: { padding: 20, maxWidth: 820, width: "100%", alignSelf: "center", flexGrow: 1 },
+  headerBlock: { marginBottom: 20 },
+  heading: { fontFamily: displayFontFamily, fontWeight: "800", marginBottom: 4 },
+  subheading: { fontFamily: appFontFamily, lineHeight: 22 },
+  card: { padding: 18, marginBottom: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avatar: { width: 44, height: 44, borderRadius: kineticRadii.full, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontFamily: displayFontFamily, fontSize: 18, fontWeight: "700" },
+  name: { fontFamily: displayFontFamily, fontWeight: "700", marginBottom: 2 },
+  email: { fontFamily: appFontFamily },
+  statusBadge: { paddingVertical: 5, paddingHorizontal: 12, borderRadius: kineticRadii.full },
+  statusText: { fontFamily: appFontFamily, fontSize: 12, fontWeight: "700" },
+  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  emptyCard: { alignItems: "center", padding: 36, gap: 10, marginTop: 12 },
+  emptyTitle: { fontFamily: displayFontFamily, fontWeight: "700" },
 });

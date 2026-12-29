@@ -1,12 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { 
-  View, 
-  StyleSheet, 
-  Animated, 
+import {
+  View,
+  StyleSheet,
+  Animated,
   Pressable,
-  Platform
+  Platform,
 } from 'react-native';
-import { kineticColors, kineticBorders, kineticRadii, kineticSpacing } from '../theme/kineticTokens';
+import { useAccessibility } from '../context/AccessibilityContext';
+import {
+  kineticRadii,
+  kineticSpacing,
+  kineticShadows,
+} from '../theme/kineticTokens';
 
 export default function KineticCard({
   children,
@@ -14,58 +19,69 @@ export default function KineticCard({
   onPress,
   hoverable = false,
   disabled = false,
-  variant = 'elevated', // Kept for compatibility, though kinetic is mostly one style
+  variant = 'elevated', // 'elevated' | 'filled' | 'outlined'
 }) {
+  const { colors, highContrast } = useAccessibility();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const [isHovered, setIsHovered] = useState(false);
 
   const isWeb = Platform.OS === 'web';
+  const isInteractive = Boolean(onPress) || (hoverable && isWeb);
 
-  // Base styles
-  let backgroundColor = kineticColors.background;
-  let borderColor = kineticColors.border;
-  let borderWidth = kineticBorders.width;
+  let backgroundColor = colors.surface;
+  let borderColor = colors.borderVariant;
+  let borderWidth = highContrast ? 2 : 1;
+  let shadow = variant === 'outlined' ? kineticShadows.none : kineticShadows.sm;
 
-  if (isHovered && isWeb && (hoverable || onPress)) {
-    backgroundColor = kineticColors.accent;
-    borderColor = kineticColors.accent;
+  if (variant === 'filled') {
+    backgroundColor = colors.backgroundContainerLow;
+    borderColor = colors.borderVariant;
+  }
+
+  if (isHovered && isWeb && isInteractive) {
+    borderColor = colors.accent;
+    shadow = kineticShadows.md;
   }
 
   const handlePressIn = () => {
-    if (!onPress) return;
+    if (!onPress || disabled) return;
     Animated.timing(scaleAnim, {
-      toValue: 0.95,
-      duration: 150,
+      toValue: 0.985,
+      duration: 120,
       useNativeDriver: true,
     }).start();
   };
 
   const handlePressOut = () => {
-    if (!onPress) return;
+    if (!onPress || disabled) return;
     Animated.timing(scaleAnim, {
       toValue: 1,
-      duration: 150,
+      duration: 120,
       useNativeDriver: true,
     }).start();
   };
 
   const CardContent = (
-    <Animated.View style={[
-      styles.card,
-      {
-        backgroundColor,
-        borderColor,
-        borderWidth,
-        transform: [{ scale: scaleAnim }],
-      },
-      style
-    ]}>
-      {/* If children is a function, we can pass isHovered for text color changes */}
-      {typeof children === 'function' ? children({ isHovered: isHovered && isWeb }) : children}
+    <Animated.View
+      style={[
+        styles.card,
+        shadow,
+        {
+          backgroundColor,
+          borderColor,
+          borderWidth,
+          transform: [{ scale: scaleAnim }],
+        },
+        style,
+      ]}
+    >
+      {typeof children === 'function'
+        ? children({ isHovered: isHovered && isWeb })
+        : children}
     </Animated.View>
   );
 
-  if (onPress || (hoverable && isWeb)) {
+  if (isInteractive) {
     return (
       <Pressable
         onPress={onPress}
@@ -74,6 +90,8 @@ export default function KineticCard({
         onHoverIn={isWeb ? () => setIsHovered(true) : undefined}
         onHoverOut={isWeb ? () => setIsHovered(false) : undefined}
         disabled={disabled}
+        accessibilityRole={onPress ? 'button' : undefined}
+        style={isWeb && onPress ? { cursor: 'pointer' } : undefined}
       >
         {CardContent}
       </Pressable>
@@ -85,8 +103,8 @@ export default function KineticCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: kineticRadii.none, // 0px
-    padding: kineticSpacing.lg, // 32px
+    borderRadius: kineticRadii.lg,
+    padding: kineticSpacing.lg,
     overflow: 'hidden',
-  }
+  },
 });

@@ -1,24 +1,33 @@
 import React, { useRef, useState } from 'react';
-import { 
-  StyleSheet, 
-  Animated, 
-  Pressable, 
-  Text, 
+import {
+  StyleSheet,
+  Animated,
+  Pressable,
+  Text,
   View,
-  Platform 
+  Platform,
 } from 'react-native';
-import { kineticColors, kineticTypography, kineticBorders, kineticSpacing } from '../theme/kineticTokens';
+import { useAccessibility } from '../context/AccessibilityContext';
+import {
+  appFontFamily,
+  kineticRadii,
+  kineticSpacing,
+  kineticShadows,
+} from '../theme/kineticTokens';
 
 export default function KineticButton({
   title,
   onPress,
-  variant = 'primary', // 'primary', 'outline', 'ghost', 'text'
+  variant = 'primary', // 'primary' | 'filled' | 'outline' | 'outlined' | 'tonal' | 'ghost' | 'text' | 'inverse'
   style,
   textStyle,
   disabled = false,
   icon,
-  size = 'medium' // 'small', 'medium', 'large'
+  iconRight,
+  size = 'medium', // 'small' | 'medium' | 'large'
+  accessibilityLabel,
 }) {
+  const { colors, scaleFont } = useAccessibility();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const [isHovered, setIsHovered] = useState(false);
   const isWeb = Platform.OS === 'web';
@@ -26,8 +35,8 @@ export default function KineticButton({
   const handlePressIn = () => {
     if (disabled) return;
     Animated.timing(scaleAnim, {
-      toValue: 0.95,
-      duration: 150,
+      toValue: 0.97,
+      duration: 120,
       useNativeDriver: true,
     }).start();
   };
@@ -36,48 +45,58 @@ export default function KineticButton({
     if (disabled) return;
     Animated.timing(scaleAnim, {
       toValue: 1,
-      duration: 150,
+      duration: 120,
       useNativeDriver: true,
     }).start();
   };
 
-  // Base styling
-  let bgColor = kineticColors.transparent;
-  let textColor = kineticColors.foreground;
-  let borderColor = kineticColors.transparent;
+  let bgColor = colors.accent;
+  let textColor = colors.accentForeground;
+  let borderColor = colors.transparent;
   let borderWidth = 0;
+  let textDecorationLine = 'none';
+  let shadow = kineticShadows.none;
 
   if (variant === 'primary' || variant === 'filled') {
-    bgColor = kineticColors.accent;
-    textColor = kineticColors.accentForeground;
+    bgColor = isHovered && isWeb ? colors.accentHover : colors.accent;
+    textColor = colors.accentForeground;
+    shadow = kineticShadows.sm;
+  } else if (variant === 'inverse') {
+    bgColor = isHovered && isWeb ? colors.backgroundContainerLow : '#FFFFFF';
+    textColor = colors.accent;
+    shadow = kineticShadows.sm;
+  } else if (variant === 'inverseOutlined') {
+    bgColor = isHovered && isWeb ? 'rgba(255,255,255,0.14)' : colors.transparent;
+    textColor = '#FFFFFF';
+    borderColor = 'rgba(255,255,255,0.85)';
+    borderWidth = 1.5;
   } else if (variant === 'outline' || variant === 'outlined') {
-    borderColor = kineticColors.border;
-    borderWidth = kineticBorders.width;
-    
-    // Hover logic for outline on web
-    if (isHovered && isWeb) {
-      bgColor = kineticColors.foreground;
-      textColor = kineticColors.accentForeground;
-    }
+    bgColor = isHovered && isWeb ? colors.accentContainer : colors.surface;
+    textColor = colors.accent;
+    borderColor = colors.accent;
+    borderWidth = 1.5;
+  } else if (variant === 'tonal') {
+    bgColor = isHovered && isWeb ? colors.backgroundContainerHigh : colors.accentContainer;
+    textColor = colors.accentForegroundContainer;
+    borderColor = colors.transparent;
   } else if (variant === 'ghost' || variant === 'text') {
-    if (isHovered && isWeb) {
-      textColor = kineticColors.accent;
-    }
+    bgColor = isHovered && isWeb ? colors.accentContainer : colors.transparent;
+    textColor = colors.accent;
+    textDecorationLine = variant === 'text' ? 'underline' : 'none';
   }
 
-  // Handle disabled state
-  const opacity = disabled ? 0.5 : 1;
-
-  // Size styling
-  let height = 56;
+  let height = 50;
   let paddingHorizontal = kineticSpacing.lg;
-  
+  let fontSize = scaleFont(16);
+
   if (size === 'small') {
-    height = 40;
+    height = 42;
     paddingHorizontal = kineticSpacing.md;
+    fontSize = scaleFont(15);
   } else if (size === 'large') {
-    height = 80;
+    height = 56;
     paddingHorizontal = kineticSpacing.xl;
+    fontSize = scaleFont(17);
   }
 
   return (
@@ -88,30 +107,45 @@ export default function KineticButton({
       onHoverIn={isWeb ? () => setIsHovered(true) : undefined}
       onHoverOut={isWeb ? () => setIsHovered(false) : undefined}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || title}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        isWeb && !disabled ? { cursor: 'pointer' } : null,
+        pressed && !disabled ? { opacity: 0.92 } : null,
+      ]}
     >
       <Animated.View
         style={[
           styles.buttonContainer,
+          shadow,
           {
             backgroundColor: bgColor,
             borderColor,
             borderWidth,
-            opacity,
-            height,
+            opacity: disabled ? 0.55 : 1,
+            minHeight: height,
             paddingHorizontal,
-            transform: [{ scale: scaleAnim }]
+            transform: [{ scale: scaleAnim }],
           },
-          style
+          style,
         ]}
       >
-        {icon && (
-          <View style={styles.iconContainer}>
-            {icon}
-          </View>
-        )}
-        <Text style={[styles.text, { color: textColor }, textStyle]}>
+        {icon && <View style={styles.iconLeft}>{icon}</View>}
+        <Text
+          style={[
+            styles.text,
+            {
+              color: textColor,
+              fontSize,
+              textDecorationLine,
+            },
+            textStyle,
+          ]}
+        >
           {title}
         </Text>
+        {iconRight && <View style={styles.iconRight}>{iconRight}</View>}
       </Animated.View>
     </Pressable>
   );
@@ -122,16 +156,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 0, // Sharp corners
+    borderRadius: kineticRadii.md,
+    paddingVertical: 10,
   },
-  iconContainer: {
-    marginRight: kineticSpacing.sm,
+  iconLeft: {
+    marginRight: 8,
+  },
+  iconRight: {
+    marginLeft: 8,
   },
   text: {
-    fontFamily: 'Space Grotesk', // If loaded, otherwise system default
+    fontFamily: appFontFamily,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: -0.5,
-    fontSize: 16, // Fixed size for buttons generally works better in RN, but can scale
-  }
+    letterSpacing: 0.1,
+    textAlign: 'center',
+  },
 });

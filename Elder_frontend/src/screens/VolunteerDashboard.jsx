@@ -12,15 +12,19 @@ import {
   RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { AuthContext } from "../context/AuthContext";
+import { useAccessibility } from "../context/AccessibilityContext";
 import api from "../api";
 import { useFocusEffect } from "@react-navigation/native";
 import useResponsive from "../hooks/useResponsive";
-import VolunteerSidebar, { VolunteerMobileBottomBar } from "../components/VolunteerSidebar";
-import { kineticColors, kineticTypography } from "../theme/kineticTokens";
+import KineticCard from "../components/KineticCard";
+import KineticButton from "../components/KineticButton";
+import { appFontFamily, displayFontFamily, kineticRadii } from "../theme/kineticTokens";
 
 export default function VolunteerDashboard({ navigation }) {
   const { user } = useContext(AuthContext);
+  const { colors, scaleFont } = useAccessibility();
 
   const [available, setAvailable] = useState([]);
   const [completed, setCompleted] = useState([]);
@@ -34,7 +38,6 @@ export default function VolunteerDashboard({ navigation }) {
   const fetchDashboard = useCallback(async (isRefresh = false) => {
     try {
       if (!isRefresh) setLoading(true);
-      console.log("BASE URL:", api.defaults.baseURL);
 
       const fetchOne = async (url) => {
         try {
@@ -48,43 +51,37 @@ export default function VolunteerDashboard({ navigation }) {
         }
       };
 
-      const [availableData, tasksData, deliveriesData, activeData, historyData, ngosData] = await Promise.all([
-        fetchOne("/volunteer/requests"),
-        fetchOne("/volunteer/tasks"),
-        fetchOne("/delivery/available"),
-        fetchOne("/delivery/active"),
-        fetchOne("/delivery/history"),
-        fetchOne("/volunteer/ngos")
-      ]);
+      const [availableData, tasksData, deliveriesData, activeData, historyData, ngosData] =
+        await Promise.all([
+          fetchOne("/volunteer/requests"),
+          fetchOne("/volunteer/tasks"),
+          fetchOne("/delivery/available"),
+          fetchOne("/delivery/active"),
+          fetchOne("/delivery/history"),
+          fetchOne("/volunteer/ngos"),
+        ]);
 
       if (availableData) setAvailable(availableData);
       if (deliveriesData) setDeliveries(deliveriesData);
       if (activeData) setActiveDelivery(activeData);
       if (ngosData) setNearestNGOs(ngosData);
 
-      console.log("DASHBOARD DATA LOADED:", {
-        available: availableData?.length,
-        deliveries: deliveriesData?.length,
-        active: !!activeData
-      });
-
       const completedRegular = (tasksData || [])
         .filter((t) => t.status?.toLowerCase() === "completed")
         .map((t) => ({ ...t, displayType: t.type }));
 
-      const completedDeliveries = (historyData || [])
-        .map((d) => ({
-          _id: d._id,
-          displayType: d.category === "medicine" ? "Medicine Delivery" : "Grocery Delivery",
-          description: `Delivered to ${d.elder?.name || "Elder"} at ${d.deliveryAddress}`,
-          status: d.status,
-          updatedAt: d.updatedAt,
-        }));
+      const completedDeliveries = (historyData || []).map((d) => ({
+        _id: d._id,
+        displayType: d.category === "medicine" ? "Medicine Delivery" : "Grocery Delivery",
+        description: `Delivered to ${d.elder?.name || "Elder"} at ${d.deliveryAddress}`,
+        status: d.status,
+        updatedAt: d.updatedAt,
+      }));
 
-      const completedTasks = [...completedRegular, ...completedDeliveries]
-        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+      const completedTasks = [...completedRegular, ...completedDeliveries].sort(
+        (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)
+      );
       setCompleted(completedTasks);
-
     } catch (err) {
       console.log("DASHBOARD ERROR:", err.response?.data || err);
     } finally {
@@ -106,10 +103,7 @@ export default function VolunteerDashboard({ navigation }) {
 
   const acceptDelivery = async (deliveryId) => {
     try {
-      await api.post(
-        `/delivery/accept/${deliveryId}`,
-        {}
-      );
+      await api.post(`/delivery/accept/${deliveryId}`, {});
       navigation.navigate("VolunteerActiveDelivery", { orderId: deliveryId });
     } catch (err) {
       console.error("ACCEPT DELIVERY ERROR:", err);
@@ -119,461 +113,337 @@ export default function VolunteerDashboard({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={[styles.layout, { flexDirection: responsive.showSidebar ? "row" : "column" }]}>
-        {/* Sidebar */}
-        <VolunteerSidebar 
-          navigation={navigation} 
-          activeKey="VolunteerDashboard" 
-          activeDelivery={activeDelivery} 
-        />
-
-        {/* Main Content */}
-        <ScrollView 
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.layout}>
+        <ScrollView
           style={styles.content}
+          contentContainerStyle={[styles.contentContainer, { padding: responsive.contentPadding }]}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
           }
         >
-          <Text style={styles.heading}>Dashboard</Text>
-          <Text style={styles.subheading}>
-            Manage your activities and performance
-          </Text>
+          <View style={styles.headerBlock}>
+            <Text style={[styles.heading, { color: colors.foreground, fontSize: scaleFont(28) }]}>
+              Welcome, {user?.name || "Volunteer"}
+            </Text>
+            <Text style={[styles.subheading, { color: colors.mutedForeground, fontSize: scaleFont(16) }]}>
+              Browse nearby help requests and track your impact.
+            </Text>
+          </View>
 
           {loading ? (
-            <ActivityIndicator size="large" color={kineticColors.accent} />
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator size="large" color={colors.accent} />
+            </View>
           ) : (
             <>
               {/* Stats */}
-              <View style={[
-                styles.statsRow, 
-                { 
-                  flexDirection: "row", 
-                  flexWrap: "wrap", 
-                  justifyContent: "center",
-                  gap: 16,
-                  marginBottom: 30 
-                }
-              ]}>
+              <View style={styles.statsGrid}>
                 <StatCard
                   title="Available Tasks"
                   value={available.length}
-                  color={kineticColors.accent}
+                  color={colors.accent}
+                  tint={colors.accentContainer}
+                  icon="hand-left"
                   onPress={() => navigation.navigate("AvailableRequests")}
-                  width={responsive.isMobile ? "100%" : "48%"}
+                  isMobile={responsive.isMobile}
+                  colors={colors}
+                  scaleFont={scaleFont}
                 />
                 <StatCard
                   title="Completed Tasks"
                   value={completed.length}
-                  color={kineticColors.foreground}
+                  color={colors.success}
+                  tint={colors.successContainer}
+                  icon="checkmark-circle"
                   onPress={() => navigation.navigate("MyTasks")}
-                  width={responsive.isMobile ? "100%" : "48%"}
+                  isMobile={responsive.isMobile}
+                  colors={colors}
+                  scaleFont={scaleFont}
                 />
                 <StatCard
                   title="Pending Deliveries"
                   value={deliveries.length}
-                  color="#F59E0B"
-                  width={responsive.isMobile ? "100%" : "100%"}
+                  color={colors.secondary}
+                  tint={colors.secondaryContainer}
+                  icon="bicycle"
+                  isMobile={responsive.isMobile}
+                  colors={colors}
+                  scaleFont={scaleFont}
                 />
-              </View>
-
-              {/* Nearby NGOs Section */}
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Nearby Partner NGOs 🏢</Text>
-              </View>
-              <View style={styles.ngoList}>
-                {nearestNGOs.length > 0 ? (
-                  nearestNGOs.map((ngo) => (
-                    <TouchableOpacity 
-                      key={ngo._id} 
-                      style={styles.ngoCard}
-                      onPress={() => navigation.navigate("NGOsScreen")}
-                    >
-                      <View style={styles.ngoAvatar}>
-                        {ngo.profilePhoto ? (
-                          <Image source={{ uri: ngo.profilePhoto }} style={styles.ngoImage} />
-                        ) : (
-                          <Text style={styles.ngoAvatarText}>{ngo.name?.charAt(0)?.toUpperCase()}</Text>
-                        )}
-                      </View>
-                      <View style={styles.ngoInfo}>
-                        <Text style={styles.ngoName}>{ngo.name}</Text>
-                        <Text style={styles.ngoAddress}>📍 {ngo.address || "Address not provided"}</Text>
-                      </View>
-                      <View style={styles.joinBadge}>
-                        <Text style={styles.joinBadgeText}>View</Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))
-                ) : (
-                  <View style={styles.emptyCard}>
-                    <Text style={styles.emptyText}>No NGOs found in your city yet.</Text>
-                  </View>
-                )}
               </View>
 
               {/* Active Delivery Banner */}
               {activeDelivery && (
                 <TouchableOpacity
-                  style={styles.activeDeliveryBanner}
+                  style={[styles.activeDeliveryBanner, { backgroundColor: colors.accent }]}
                   onPress={() =>
                     navigation.navigate("VolunteerActiveDelivery", {
                       orderId: activeDelivery._id,
                     })
                   }
+                  accessibilityRole="button"
                 >
                   <View style={styles.activeBannerLeft}>
-                    <Text style={styles.activeBannerIcon}>🚚</Text>
-                    <View>
-                      <Text style={styles.activeBannerTitle}>Active Delivery</Text>
-                      <Text style={styles.activeBannerDesc}>
-                        {activeDelivery.category === "medicine" ? "💊 Medicine" : "🛒 Grocery"} •{" "}
+                    <View style={styles.activeBannerIconWrap}>
+                      <Ionicons name="bicycle" size={24} color={colors.accent} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.activeBannerTitle, { fontSize: scaleFont(17) }]}>
+                        Active Delivery in Progress
+                      </Text>
+                      <Text style={[styles.activeBannerDesc, { fontSize: scaleFont(14) }]}>
+                        {activeDelivery.category === "medicine" ? "Medicine" : "Grocery"} •{" "}
                         {activeDelivery.items?.length} items • {activeDelivery.status?.replace(/_/g, " ")}
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.activeBannerArrow}>→</Text>
+                  <Ionicons name="arrow-forward" size={24} color="#FFFFFF" />
                 </TouchableOpacity>
               )}
 
               {/* Available Deliveries */}
               {deliveries.length > 0 && (
                 <>
-                  <SectionTitle title="🚚 Available Deliveries" />
-                  {deliveries.slice(0, 5).map((delivery) => (
-                    <View key={delivery._id} style={styles.deliveryCard}>
-                      <View style={styles.deliveryCardHeader}>
-                        <Text style={styles.deliveryCategory}>
-                          {delivery.category === "medicine" ? "💊 Medicine" : "🛒 Grocery"}
-                        </Text>
-                        <Text style={styles.deliveryItemCount}>
-                          {delivery.items?.length} items
-                          {delivery.items?.some((i) => i.urgent) && " · ⚡ Urgent"}
-                        </Text>
-                      </View>
-                      <Text style={styles.deliveryAddress} numberOfLines={1}>
-                        📍 {delivery.deliveryAddress}
-                      </Text>
-                      {delivery.elder && (
-                        <Text style={styles.deliveryElder}>
-                          👤 {delivery.elder.name}
-                        </Text>
-                      )}
-                      <TouchableOpacity
-                        style={styles.acceptDeliveryBtn}
-                        onPress={() => acceptDelivery(delivery._id)}
-                      >
-                        <Text style={styles.acceptDeliveryText}>Accept Delivery →</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ))}
+                  <Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+                    Available Deliveries
+                  </Text>
+                  {deliveries.slice(0, 5).map((delivery) => {
+                    const isUrgent = delivery.items?.some((i) => i.urgent);
+                    return (
+                      <KineticCard key={delivery._id} style={styles.itemCard}>
+                        <View style={styles.cardHeaderRow}>
+                          <View style={[styles.badge, { backgroundColor: colors.accentContainer }]}>
+                            <Ionicons
+                              name={delivery.category === "medicine" ? "medkit" : "basket"}
+                              size={15}
+                              color={colors.accent}
+                            />
+                            <Text style={[styles.badgeText, { color: colors.accentForegroundContainer }]}>
+                              {delivery.category === "medicine" ? "Medicine" : "Grocery"}
+                            </Text>
+                          </View>
+                          <View style={styles.headerRightTags}>
+                            <Text style={[styles.itemCount, { color: colors.mutedForeground }]}>
+                              {delivery.items?.length} items
+                            </Text>
+                            {isUrgent && (
+                              <View style={[styles.badge, { backgroundColor: colors.errorContainer }]}>
+                                <Text style={[styles.badgeText, { color: colors.error }]}>Urgent</Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+
+                        <View style={styles.metaRow}>
+                          <Ionicons name="location-outline" size={16} color={colors.mutedForeground} />
+                          <Text style={[styles.metaText, { color: colors.mutedForeground, fontSize: scaleFont(14) }]} numberOfLines={1}>
+                            {delivery.deliveryAddress}
+                          </Text>
+                        </View>
+
+                        {delivery.elder && (
+                          <View style={[styles.metaRow, { marginBottom: 14 }]}>
+                            <Ionicons name="person-outline" size={16} color={colors.foreground} />
+                            <Text style={[styles.metaText, { color: colors.foreground, fontSize: scaleFont(15), fontWeight: "600" }]}>
+                              {delivery.elder.name}
+                            </Text>
+                          </View>
+                        )}
+
+                        <KineticButton
+                          title="Accept Delivery"
+                          variant="filled"
+                          onPress={() => acceptDelivery(delivery._id)}
+                          iconRight={<Ionicons name="arrow-forward" size={18} color="#FFFFFF" />}
+                        />
+                      </KineticCard>
+                    );
+                  })}
                 </>
               )}
 
-              {/* Quick Actions */}
-              <SectionTitle title="Quick Actions" />
+              {/* Nearby NGOs */}
+              <Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+                Nearby Partner NGOs
+              </Text>
+              <View style={styles.listGap}>
+                {nearestNGOs.length > 0 ? (
+                  nearestNGOs.map((ngo) => (
+                    <KineticCard
+                      key={ngo._id}
+                      style={styles.ngoCard}
+                      onPress={() => navigation.navigate("NGOsScreen")}
+                    >
+                      <View style={[styles.ngoAvatar, { backgroundColor: colors.infoContainer }]}>
+                        {ngo.profilePhoto ? (
+                          <Image source={{ uri: ngo.profilePhoto }} style={styles.ngoImage} />
+                        ) : (
+                          <Text style={[styles.ngoAvatarText, { color: colors.infoForegroundContainer }]}>
+                            {ngo.name?.charAt(0)?.toUpperCase() || "N"}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={[styles.ngoName, { color: colors.foreground, fontSize: scaleFont(17) }]}>
+                          {ngo.name}
+                        </Text>
+                        <Text style={[styles.ngoAddress, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+                          {ngo.address || "Address not provided"}
+                        </Text>
+                      </View>
+                      <View style={[styles.viewBadge, { backgroundColor: colors.accentContainer }]}>
+                        <Text style={[styles.viewBadgeText, { color: colors.accentForegroundContainer }]}>
+                          View
+                        </Text>
+                      </View>
+                    </KineticCard>
+                  ))
+                ) : (
+                  <KineticCard variant="filled" style={styles.emptyCard}>
+                    <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                      No NGOs found in your city yet.
+                    </Text>
+                  </KineticCard>
+                )}
+              </View>
 
-              {available.slice(0, 3).map((item) => (
-                <TouchableOpacity
-                  key={item._id}
-                  style={styles.quickCard}
-                  onPress={() => navigation.navigate("AvailableRequests")}
-                >
-                  <Text style={styles.quickTitle}>
-                    {item.type?.toUpperCase()}
+              {/* Quick Requests */}
+              <Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+                Open Help Requests
+              </Text>
+              <View style={styles.listGap}>
+                {available.slice(0, 3).map((item) => (
+                  <KineticCard
+                    key={item._id}
+                    style={styles.quickCard}
+                    onPress={() => navigation.navigate("AvailableRequests")}
+                  >
+                    <Text style={[styles.quickTitle, { color: colors.accent, fontSize: scaleFont(16) }]}>
+                      {item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1) : "Request"}
+                    </Text>
+                    <Text style={[styles.quickDesc, { color: colors.mutedForeground, fontSize: scaleFont(15) }]}>
+                      {item.description}
+                    </Text>
+                  </KineticCard>
+                ))}
+                {available.length === 0 && (
+                  <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                    No available requests right now.
                   </Text>
-                  <Text style={styles.quickDesc}>{item.description}</Text>
-                </TouchableOpacity>
-              ))}
-
-              {available.length === 0 && (
-                <Text style={{ color: kineticColors.mutedForeground, ...kineticTypography.body }}>
-                  No available requests.
-                </Text>
-              )}
+                )}
+              </View>
 
               {/* Recent Activity */}
-              <SectionTitle title="Recent Activity" />
-
-              {completed.slice(0, 3).map((item) => (
-                <View key={item._id} style={styles.activityCard}>
-                  <Text style={styles.activityTitle}>
-                    {item.displayType?.toUpperCase() || item.type?.toUpperCase()}
+              <Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: scaleFont(20) }]}>
+                Recent Completed Work
+              </Text>
+              <View style={[styles.listGap, { marginBottom: 24 }]}>
+                {completed.slice(0, 3).map((item) => (
+                  <KineticCard key={item._id} style={styles.quickCard}>
+                    <View style={styles.cardHeaderRow}>
+                      <Text style={[styles.activityTitle, { color: colors.foreground, fontSize: scaleFont(16) }]}>
+                        {item.displayType || item.type}
+                      </Text>
+                      <View style={[styles.badge, { backgroundColor: colors.successContainer }]}>
+                        <Text style={[styles.badgeText, { color: colors.success }]}>Completed</Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.quickDesc, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+                      {item.description}
+                    </Text>
+                  </KineticCard>
+                ))}
+                {completed.length === 0 && (
+                  <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                    No completed tasks yet.
                   </Text>
-                  <Text style={styles.activityDesc}>{item.description}</Text>
-                  <Text style={styles.activityStatus}>
-                    {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-                  </Text>
-                </View>
-              ))}
-
-              {completed.length === 0 && (
-                <Text style={{ color: kineticColors.mutedForeground, ...kineticTypography.body }}>
-                  No completed tasks yet.
-                </Text>
-              )}
+                )}
+              </View>
             </>
           )}
         </ScrollView>
       </View>
-      <VolunteerMobileBottomBar 
-        navigation={navigation} 
-        activeKey="VolunteerDashboard" 
-        activeDelivery={activeDelivery} 
-      />
     </SafeAreaView>
   );
 }
 
-const SidebarItem = ({ label, active, onPress }) => (
-  <TouchableOpacity
-    style={[styles.sidebarItem, active && { backgroundColor: kineticColors.border }]}
-    onPress={onPress}
-  >
-    <Text style={styles.sidebarText}>{label}</Text>
-  </TouchableOpacity>
-);
-
-const StatCard = ({ title, value, color, onPress, width }) => (
-  <TouchableOpacity
-    style={[styles.statCard, { borderColor: color, width: width || "100%" }]}
-    onPress={onPress}
-    activeOpacity={0.7}
-  >
-    <Text style={styles.statNumber}>{value}</Text>
-    <Text style={styles.statTitle}>{title}</Text>
-  </TouchableOpacity>
-);
-
-const SectionTitle = ({ title }) => (
-  <Text style={styles.sectionTitle}>{title}</Text>
+const StatCard = ({ title, value, color, tint, icon, onPress, isMobile, colors, scaleFont }) => (
+  <View style={{ width: isMobile ? "100%" : "31.5%", flexGrow: 1, minWidth: 160 }}>
+    <KineticCard
+      style={[styles.statCard, { borderTopColor: color, borderTopWidth: 4 }]}
+      onPress={onPress}
+    >
+      <View style={styles.statTopRow}>
+        <Text style={[styles.statTitle, { color: colors.mutedForeground, fontSize: scaleFont(14) }]}>
+          {title}
+        </Text>
+        <View style={[styles.statIconWrap, { backgroundColor: tint }]}>
+          <Ionicons name={icon} size={18} color={color} />
+        </View>
+      </View>
+      <Text style={[styles.statNumber, { color: colors.foreground, fontSize: scaleFont(32) }]}>
+        {value}
+      </Text>
+    </KineticCard>
+  </View>
 );
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: kineticColors.background },
+  container: { flex: 1 },
+  layout: { flex: 1 },
+  content: { flex: 1 },
+  contentContainer: { maxWidth: 1120, width: "100%", alignSelf: "center" },
+  headerBlock: { marginBottom: 24 },
+  heading: { fontFamily: displayFontFamily, fontWeight: "800", marginBottom: 6 },
+  subheading: { fontFamily: appFontFamily },
+  loadingWrap: { paddingVertical: 60, alignItems: "center" },
 
-  layout: {
-    flexDirection: "row", // Overridden dynamically below but keeping base as row for styling purposes
-    flex: 1,
-  },
+  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginBottom: 26 },
+  statCard: { padding: 18 },
+  statTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
+  statIconWrap: { width: 34, height: 34, borderRadius: kineticRadii.full, alignItems: "center", justifyContent: "center" },
+  statTitle: { fontFamily: appFontFamily, fontWeight: "600" },
+  statNumber: { fontFamily: displayFontFamily, fontWeight: "800" },
 
-  sidebar: {
-    width: 250,
-    backgroundColor: kineticColors.background,
-    padding: 20,
-    borderRightWidth: 1,
-    borderRightColor: kineticColors.border,
-  },
-
-  profileSection: {
-    marginBottom: 30,
-    alignItems: "center",
-  },
-
-  avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: kineticColors.border,
-    marginBottom: 10,
-  },
-
-  profileName: {
-    color: kineticColors.foreground,
-    ...kineticTypography.subheading,
-    fontSize: 20,
-  },
-
-  profileRole: {
-    color: kineticColors.mutedForeground,
-    ...kineticTypography.label,
-  },
-
-  sidebarItem: {
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 8,
-  },
-
-  sidebarText: {
-    color: kineticColors.foreground,
-    ...kineticTypography.label,
-  },
-
-  content: {
-    flex: 1,
-    padding: 24,
-  },
-
-  heading: {
-    ...kineticTypography.heading,
-    color: kineticColors.foreground,
-  },
-
-  subheading: {
-    ...kineticTypography.body,
-    color: kineticColors.mutedForeground,
-    marginBottom: 30,
-  },
-
-  statsRow: {
-    flexDirection: "row", // we will override inline
-    flexWrap: "wrap",
-    gap: 20,
-    marginBottom: 30,
-  },
-
-  statCard: {
-    flex: 1,
-    backgroundColor: kineticColors.background,
-    padding: 30,
-    borderWidth: 2,
-    alignItems: "center",
-  },
-
-  statNumber: {
-    ...kineticTypography.hero,
-    fontSize: 48,
-    color: kineticColors.foreground,
-  },
-
-  statTitle: {
-    ...kineticTypography.label,
-    marginTop: 8,
-    color: kineticColors.mutedForeground,
-  },
-
-  sectionTitle: {
-    ...kineticTypography.cardTitle,
-    color: kineticColors.foreground,
-    marginBottom: 15,
-  },
-
-  quickCard: {
-    backgroundColor: kineticColors.background,
-    padding: 18,
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: kineticColors.border,
-  },
-
-  quickTitle: {
-    color: kineticColors.accent,
-    ...kineticTypography.subheading,
-    fontSize: 20,
-    marginBottom: 5,
-  },
-
-  quickDesc: {
-    color: kineticColors.mutedForeground,
-    ...kineticTypography.body,
-  },
-
-  activityCard: {
-    backgroundColor: kineticColors.background,
-    padding: 18,
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: kineticColors.border,
-  },
-
-  activityTitle: {
-    color: kineticColors.foreground,
-    ...kineticTypography.subheading,
-    fontSize: 18,
-    marginBottom: 5,
-  },
-
-  activityDesc: {
-    color: kineticColors.mutedForeground,
-    ...kineticTypography.body,
-  },
-
-  activityStatus: {
-    marginTop: 6,
-    color: kineticColors.foreground,
-    ...kineticTypography.label,
-  },
-
-  // Delivery styles
   activeDeliveryBanner: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: kineticColors.accent,
-    borderWidth: 2,
-    borderColor: kineticColors.foreground,
-    padding: 16,
-    marginBottom: 20,
-  },
-  activeBannerLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
-  activeBannerIcon: { fontSize: 28 },
-  activeBannerTitle: { ...kineticTypography.subheading, fontSize: 20, color: kineticColors.accentForeground },
-  activeBannerDesc: { ...kineticTypography.body, fontSize: 13, color: kineticColors.accentForeground, marginTop: 2 },
-  activeBannerArrow: { fontSize: 24, color: kineticColors.accentForeground, fontWeight: "700" },
-
-  deliveryCard: {
-    backgroundColor: kineticColors.background,
+    borderRadius: kineticRadii.lg,
     padding: 18,
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: kineticColors.border,
+    marginBottom: 24,
   },
-  deliveryCardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  deliveryCategory: { color: kineticColors.foreground, ...kineticTypography.label },
-  deliveryItemCount: { color: kineticColors.mutedForeground, ...kineticTypography.label, fontSize: 12 },
-  deliveryAddress: { color: kineticColors.mutedForeground, ...kineticTypography.body, fontSize: 14, marginBottom: 6 },
-  deliveryElder: { color: kineticColors.foreground, ...kineticTypography.body, fontSize: 14, marginBottom: 10 },
-  acceptDeliveryBtn: {
-    backgroundColor: kineticColors.accent,
-    paddingVertical: 12,
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: kineticColors.foreground,
-  },
-  acceptDeliveryText: { color: kineticColors.accentForeground, ...kineticTypography.label },
-  
-  ngoList: { gap: 12, marginBottom: 20 },
-  ngoCard: {
-    flexDirection: "row",
-    backgroundColor: kineticColors.background,
-    borderWidth: 2,
-    borderColor: kineticColors.border,
-    padding: 16,
-    alignItems: "center",
-  },
-  ngoAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 0,
-    backgroundColor: kineticColors.border,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 16,
-    overflow: "hidden",
-  },
+  activeBannerLeft: { flexDirection: "row", alignItems: "center", gap: 14, flex: 1 },
+  activeBannerIconWrap: { width: 44, height: 44, borderRadius: kineticRadii.full, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  activeBannerTitle: { fontFamily: displayFontFamily, color: "#FFFFFF", fontWeight: "700" },
+  activeBannerDesc: { fontFamily: appFontFamily, color: "rgba(255,255,255,0.92)", marginTop: 2 },
+
+  sectionTitle: { fontFamily: displayFontFamily, fontWeight: "700", marginBottom: 12, marginTop: 8 },
+  listGap: { gap: 12, marginBottom: 24 },
+  itemCard: { padding: 18, marginBottom: 12 },
+  cardHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 8 },
+  headerRightTags: { flexDirection: "row", alignItems: "center", gap: 8 },
+  badge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: kineticRadii.full },
+  badgeText: { fontFamily: appFontFamily, fontSize: 13, fontWeight: "700" },
+  itemCount: { fontFamily: appFontFamily, fontSize: 13, fontWeight: "600" },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
+  metaText: { fontFamily: appFontFamily, flex: 1 },
+
+  ngoCard: { flexDirection: "row", alignItems: "center", padding: 16, gap: 14 },
+  ngoAvatar: { width: 48, height: 48, borderRadius: kineticRadii.full, justifyContent: "center", alignItems: "center", overflow: "hidden" },
   ngoImage: { width: "100%", height: "100%" },
-  ngoAvatarText: { color: kineticColors.foreground, ...kineticTypography.subheading, fontSize: 24 },
-  ngoInfo: { flex: 1, gap: 4 },
-  ngoName: { color: kineticColors.foreground, ...kineticTypography.subheading, fontSize: 18 },
-  ngoAddress: { color: kineticColors.mutedForeground, ...kineticTypography.body, fontSize: 14 },
-  joinBadge: {
-    backgroundColor: kineticColors.border,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  joinBadgeText: { color: kineticColors.foreground, ...kineticTypography.label },
-  emptyCard: {
-    padding: 20,
-    backgroundColor: kineticColors.background,
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: kineticColors.border,
-  },
-  emptyText: { color: kineticColors.mutedForeground, ...kineticTypography.body },
+  ngoAvatarText: { fontFamily: displayFontFamily, fontSize: 20, fontWeight: "700" },
+  ngoName: { fontFamily: displayFontFamily, fontWeight: "700" },
+  ngoAddress: { fontFamily: appFontFamily },
+  viewBadge: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: kineticRadii.full },
+  viewBadgeText: { fontFamily: appFontFamily, fontSize: 13, fontWeight: "700" },
+
+  quickCard: { padding: 18 },
+  quickTitle: { fontFamily: displayFontFamily, fontWeight: "700", marginBottom: 4 },
+  quickDesc: { fontFamily: appFontFamily, lineHeight: 21 },
+  activityTitle: { fontFamily: displayFontFamily, fontWeight: "700" },
+
+  emptyCard: { padding: 20, alignItems: "center" },
+  emptyText: { fontFamily: appFontFamily, fontSize: 15 },
 });

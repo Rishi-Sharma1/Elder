@@ -1,4 +1,5 @@
 import express from "express";
+import User from "../models/User.js";
 import upload from "../middleware/upload.js";
 import verifyUser from "../middleware/verifyUser.js";
 import { uploadIdController } from "../controller/profileController.js";

@@ -1,137 +1,123 @@
 import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  Platform,
-} from "react-native";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { kineticColors, kineticTypography } from "../theme/kineticTokens";
+import { Ionicons } from "@expo/vector-icons";
+import { useAccessibility } from "../context/AccessibilityContext";
+import {
+  appFontFamily,
+  displayFontFamily,
+  kineticRadii,
+} from "../theme/kineticTokens";
 import KineticCard from "../components/KineticCard";
-import { BlurView } from "expo-blur";
 
 export default function RoleSelectScreen({ navigation }) {
-  const selectRole = (role) => {
-    navigation.navigate("Signup", { role });
-  };
+  const { colors, scaleFont } = useAccessibility();
+
+  const roles = [
+    {
+      key: "elder",
+      title: "Elder / Senior",
+      desc: "Request help, food, medicine delivery, or 24/7 support.",
+      icon: "heart",
+      accent: colors.accent,
+      tint: colors.accentContainer,
+    },
+    {
+      key: "volunteer",
+      title: "Volunteer",
+      desc: "Help elders nearby and support your community.",
+      icon: "people",
+      accent: colors.secondary,
+      tint: colors.secondaryContainer,
+    },
+    {
+      key: "ngo",
+      title: "NGO / Organization",
+      desc: "Manage requests, coordinate volunteers, and host events.",
+      icon: "business",
+      accent: colors.info,
+      tint: colors.infoContainer,
+    },
+  ];
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Decorative Organic Shapes for MD3 Bold Factor */}
-      <View style={styles.shape1} />
-      <View style={styles.shape2} />
-      <BlurView intensity={80} style={StyleSheet.absoluteFill} tint="dark" />
-
-      <View style={styles.content}>
-        <Text style={styles.title}>Choose Your Role</Text>
-        <Text style={styles.subtitle}>
-          Select how you want to use Elder Connect
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.title, { color: colors.foreground, fontSize: scaleFont(28) }]}>
+          Choose your role
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.mutedForeground, fontSize: scaleFont(16) }]}>
+          Select how you would like to use ElderConnect.
         </Text>
 
-        {/* Elder */}
-        <KineticCard
-          style={[styles.card, { borderTopColor: kineticColors.accent, borderTopWidth: 4 }]}
-          onPress={() => selectRole("elder")}
-          variant="filled"
-        >
-          <Text style={styles.icon}>🧓</Text>
-          <Text style={styles.cardTitle}>Elder</Text>
-          <Text style={styles.cardText}>
-            Request help, food, or medical assistance
-          </Text>
-        </KineticCard>
-
-        {/* Volunteer */}
-        <KineticCard
-          style={[styles.card, { borderTopColor: kineticColors.accent, borderTopWidth: 4 }]}
-          onPress={() => selectRole("volunteer")}
-          variant="filled"
-        >
-          <Text style={styles.icon}>🤝</Text>
-          <Text style={styles.cardTitle}>Volunteer</Text>
-          <Text style={styles.cardText}>
-            Help elders and support your community
-          </Text>
-        </KineticCard>
-
-        {/* NGO */}
-        <KineticCard
-          style={[styles.card, { borderTopColor: kineticColors.error, borderTopWidth: 4 }]}
-          onPress={() => selectRole("ngo")}
-          variant="filled"
-        >
-          <Text style={styles.icon}>🏢</Text>
-          <Text style={styles.cardTitle}>NGO</Text>
-          <Text style={styles.cardText}>
-            Manage requests and coordinate support
-          </Text>
-        </KineticCard>
-      </View>
+        {roles.map((role) => (
+          <KineticCard
+            key={role.key}
+            style={[styles.card, { borderLeftColor: role.accent, borderLeftWidth: 5 }]}
+            onPress={() => navigation.navigate("Signup", { role: role.key })}
+          >
+            <View style={[styles.iconCircle, { backgroundColor: role.tint }]}>
+              <Ionicons name={role.icon} size={28} color={role.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.cardTitle, { color: colors.foreground, fontSize: scaleFont(19) }]}>
+                {role.title}
+              </Text>
+              <Text style={[styles.cardText, { color: colors.mutedForeground, fontSize: scaleFont(15) }]}>
+                {role.desc}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={colors.mutedForeground} />
+          </KineticCard>
+        ))}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: kineticColors.background,
-  },
+  container: { flex: 1 },
   content: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
-    padding: 30,
+    padding: 24,
     width: "100%",
-    maxWidth: 500,
+    maxWidth: 520,
     alignSelf: "center",
   },
   title: {
-    ...kineticTypography.subheading,
+    fontFamily: displayFontFamily,
+    fontWeight: "800",
     textAlign: "center",
-    marginBottom: 10,
-    color: kineticColors.foreground,
+    marginBottom: 8,
   },
   subtitle: {
-    ...kineticTypography.body,
+    fontFamily: appFontFamily,
     textAlign: "center",
-    marginBottom: 40,
-    color: kineticColors.mutedForeground,
+    marginBottom: 28,
+    lineHeight: 23,
   },
   card: {
-    marginBottom: 20,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 16,
+    marginBottom: 16,
+    padding: 20,
   },
-  icon: {
-    fontSize: 40,
-    marginBottom: 10,
+  iconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: kineticRadii.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
   cardTitle: {
-    ...kineticTypography.cardTitle,
-    color: kineticColors.foreground,
-    marginBottom: 6,
+    fontFamily: displayFontFamily,
+    fontWeight: "700",
+    marginBottom: 4,
   },
   cardText: {
-    ...kineticTypography.body,
-    color: kineticColors.mutedForeground,
-    textAlign: "center",
-  },
-  shape1: {
-    position: 'absolute',
-    top: -100,
-    right: -100,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: kineticColors.accentContainer,
-    opacity: 0.6,
-  },
-  shape2: {
-    position: 'absolute',
-    bottom: -150,
-    left: -150,
-    width: 400,
-    height: 400,
-    borderRadius: 200,
-    backgroundColor: kineticColors.accentContainer,
-    opacity: 0.4,
+    fontFamily: appFontFamily,
+    lineHeight: 22,
   },
 });

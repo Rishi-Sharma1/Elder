@@ -17,11 +17,14 @@ import adminRoutes from "./src/routes/adminRoutes.js";
 import profileRoutes from "./src/routes/profileRoutes.js";
 import deliveryRoutes from "./src/routes/deliveryRoutes.js";
 import eventRoutes from "./src/routes/eventRoutes.js";
+import communityRoutes from "./src/routes/communityRoutes.js";
+import uploadRoutes from "./src/routes/uploadRoutes.js";
 
 
 connectDB();
 
 const app = express();
+app.set("etag", false); // Prevent stale 304 responses on live dashboard/stats APIs
 const httpServer = createServer(app);
 
 // Socket.IO setup
@@ -103,6 +106,8 @@ app.use("/admin", adminRoutes);
 app.use("/profile", profileRoutes);
 app.use("/delivery", deliveryRoutes);
 app.use("/events", eventRoutes);
+app.use("/community", communityRoutes);
+app.use("/upload", uploadRoutes);
 
 // Serve Expo web build static files
 const frontendDistPath = path.join(__dirname, "../Elder_frontend/dist");
@@ -110,7 +115,8 @@ app.use(express.static(frontendDistPath));
 
 // SPA fallback for frontend client-side routing
 app.use((req, res) => {
-  if (
+  const accept = req.headers.accept || "";
+  const isApiPrefix =
     req.path.startsWith("/auth") ||
     req.path.startsWith("/elder") ||
     req.path.startsWith("/volunteer") ||
@@ -119,8 +125,17 @@ app.use((req, res) => {
     req.path.startsWith("/profile") ||
     req.path.startsWith("/delivery") ||
     req.path.startsWith("/events") ||
-    req.path.startsWith("/api")
-  ) {
+    req.path.startsWith("/community") ||
+    req.path.startsWith("/upload") ||
+    req.path.startsWith("/api");
+
+  const expectsApiJson =
+    req.method !== "GET" ||
+    req.path.startsWith("/api/") ||
+    req.xhr ||
+    (accept.includes("application/json") && !accept.includes("text/html"));
+
+  if (isApiPrefix && expectsApiJson) {
     return res.status(404).json({ success: false, message: "API Route not found" });
   }
 

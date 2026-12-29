@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import api from "../api";
 import { AuthContext } from "../context/AuthContext";
-import ElderSidebar, { ElderMobileBottomBar } from "../components/ElderSidebar";
 import useResponsive from "../hooks/useResponsive";
 
 
@@ -342,14 +341,7 @@ export default function DeliveryOrderScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View
-        style={[
-          styles.layout,
-          { flexDirection: responsive.showSidebar ? "row" : "column" },
-        ]}
-      >
-        <ElderSidebar navigation={navigation} activeKey="DeliveryOrderScreen" />
-
+      <View style={styles.layout}>
         <ScrollView
           style={styles.content}
           contentContainerStyle={[
@@ -382,11 +374,6 @@ export default function DeliveryOrderScreen({ navigation }) {
 
           <View style={{ height: responsive.showBottomBar ? 80 : 40 }} />
         </ScrollView>
-
-        <ElderMobileBottomBar
-          navigation={navigation}
-          activeKey="DeliveryOrderScreen"
-        />
       </View>
     </SafeAreaView>
   );
@@ -454,19 +441,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    padding: 24,
-    borderWidth: 2,
+    padding: 20,
+    borderRadius: 14,
+    borderWidth: 1.5,
     borderColor: kineticColors.border,
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
     gap: 10,
   },
   categoryBtnActiveMed: {
     borderColor: kineticColors.accent,
-    backgroundColor: kineticColors.accent + "15",
+    backgroundColor: kineticColors.accentContainer,
   },
   categoryBtnActiveGro: {
-    borderColor: kineticColors.foreground,
-    backgroundColor: kineticColors.foreground + "15",
+    borderColor: kineticColors.secondary,
+    backgroundColor: kineticColors.secondaryContainer,
   },
   categoryIcon: { fontSize: 24 },
   categoryText: { ...kineticTypography.body, fontWeight: "700", color: kineticColors.mutedForeground },
@@ -474,15 +462,22 @@ const styles = StyleSheet.create({
 
   // Items
   itemCard: {
-    backgroundColor: kineticColors.background,
-    borderWidth: 2,
-    borderColor: kineticColors.border,
-    padding: 24,
-    marginBottom: 16,
+    backgroundColor: kineticColors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: kineticColors.borderVariant,
+    padding: 20,
+    marginBottom: 14,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   itemCardUrgent: {
     borderColor: kineticColors.error,
-    backgroundColor: kineticColors.background,
+    borderWidth: 1.5,
+    backgroundColor: kineticColors.surface,
   },
   itemHeader: {
     flexDirection: "row",
@@ -493,18 +488,20 @@ const styles = StyleSheet.create({
     ...kineticTypography.label,
     color: kineticColors.accent,
   },
-  removeBtn: { fontSize: 16, color: kineticColors.error, fontWeight: "700" },
+  removeBtn: { fontSize: 15, color: kineticColors.error, fontWeight: "700" },
 
   input: {
-    backgroundColor: kineticColors.background,
-    borderWidth: 2,
+    backgroundColor: kineticColors.surface,
+    borderRadius: 12,
+    borderWidth: 1.5,
     borderColor: kineticColors.border,
-    padding: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     ...kineticTypography.body,
     color: kineticColors.foreground,
-    marginBottom: 16,
+    marginBottom: 14,
   },
-  addressInput: { minHeight: 60 },
+  addressInput: { minHeight: 64 },
 
   itemRow: {
     flexDirection: "row",
@@ -526,42 +523,51 @@ const styles = StyleSheet.create({
   qtyBtn: {
     width: 44,
     height: 44,
-    backgroundColor: kineticColors.border,
+    borderRadius: 10,
+    backgroundColor: kineticColors.backgroundContainerHigh,
+    borderWidth: 1,
+    borderColor: kineticColors.border,
     justifyContent: "center",
     alignItems: "center",
   },
-  qtyBtnText: { ...kineticTypography.body, color: kineticColors.foreground },
-  qtyValue: { ...kineticTypography.body, color: kineticColors.foreground, minWidth: 30, textAlign: "center" },
+  qtyBtnText: { ...kineticTypography.body, fontWeight: "700", color: kineticColors.foreground },
+  qtyValue: { ...kineticTypography.body, fontWeight: "700", color: kineticColors.foreground, minWidth: 30, textAlign: "center" },
   urgentContainer: { alignItems: "center" },
 
   addItemBtn: {
-    padding: 18,
-    borderWidth: 2,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1.5,
     borderColor: kineticColors.accent,
     borderStyle: "dashed",
+    backgroundColor: kineticColors.accentContainer,
     alignItems: "center",
     marginBottom: 16,
   },
-  addItemText: { color: kineticColors.accent, ...kineticTypography.body },
+  addItemText: { color: kineticColors.accentForegroundContainer, ...kineticTypography.body, fontWeight: "700" },
 
   // Buttons
   primaryBtn: {
     backgroundColor: kineticColors.accent,
-    paddingVertical: 20,
-    borderWidth: 2,
-    borderColor: kineticColors.foreground,
+    paddingVertical: 16,
+    borderRadius: 12,
     alignItems: "center",
-    marginTop: 30,
+    marginTop: 24,
   },
-  primaryBtnText: { color: kineticColors.accentForeground, ...kineticTypography.cardTitle },
+  primaryBtnText: { color: "#FFFFFF", ...kineticTypography.button },
 
   // Review
   reviewCard: {
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: kineticColors.border,
+    borderColor: kineticColors.borderVariant,
     padding: 24,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   reviewHeader: {
     flexDirection: "row",
@@ -571,9 +577,9 @@ const styles = StyleSheet.create({
   reviewIcon: { fontSize: 28 },
   reviewTitle: { ...kineticTypography.subheading, color: kineticColors.foreground },
   divider: {
-    height: 2,
-    backgroundColor: kineticColors.border,
-    marginVertical: 24,
+    height: 1,
+    backgroundColor: kineticColors.borderVariant,
+    marginVertical: 20,
   },
   reviewLabel: {
     ...kineticTypography.label,
@@ -586,33 +592,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: kineticColors.border + "40",
+    borderBottomColor: kineticColors.borderVariant,
   },
   reviewItemLeft: { flex: 1 },
-  reviewItemName: { ...kineticTypography.body, color: kineticColors.foreground },
+  reviewItemName: { ...kineticTypography.body, fontWeight: "600", color: kineticColors.foreground },
   reviewItemNote: { ...kineticTypography.label, color: kineticColors.mutedForeground, marginTop: 4 },
   reviewItemRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   reviewItemQty: { ...kineticTypography.body, color: kineticColors.mutedForeground },
   urgentBadge: {
-    backgroundColor: kineticColors.error + "20",
+    backgroundColor: kineticColors.errorContainer,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: kineticColors.error,
+    borderRadius: 999,
   },
-  urgentBadgeText: { fontSize: 10, fontWeight: "800", color: kineticColors.error },
+  urgentBadgeText: { fontSize: 11, fontWeight: "700", color: kineticColors.error },
   reviewValue: { ...kineticTypography.body, color: kineticColors.foreground },
   instructionBox: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    backgroundColor: kineticColors.accent + "10",
-    padding: 18,
-    borderWidth: 2,
-    borderColor: kineticColors.border,
+    backgroundColor: kineticColors.accentContainer,
+    padding: 16,
+    borderRadius: 12,
   },
-  instructionIcon: { fontSize: 24 },
+  instructionIcon: { fontSize: 22 },
 
   reviewActions: {
     flexDirection: "row",
@@ -620,11 +623,13 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   backBtn: {
-    paddingVertical: 18,
-    paddingHorizontal: 20,
-    borderWidth: 2,
+    paddingVertical: 16,
+    paddingHorizontal: 22,
+    borderRadius: 12,
+    borderWidth: 1.5,
     borderColor: kineticColors.border,
-    backgroundColor: kineticColors.background,
+    backgroundColor: kineticColors.surface,
+    justifyContent: "center",
   },
-  backBtnText: { color: kineticColors.mutedForeground, ...kineticTypography.cardTitle },
+  backBtnText: { color: kineticColors.foreground, ...kineticTypography.button },
 });
